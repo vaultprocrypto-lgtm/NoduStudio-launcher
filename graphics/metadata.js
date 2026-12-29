@@ -1,4 +1,4 @@
-export const GRAPHICS_VERSION = '0.3.0 Alpha';
+export const GRAPHICS_VERSION = '0.4.0 Alpha';
 export const GRAPHICS_CHANGES = {
   added: [
     'Herramientas de selección y movimiento por píxeles, formas rellenas, opacidad de pincel, tipografía y modos de fusión por capa.',
@@ -8,6 +8,7 @@ export const GRAPHICS_CHANGES = {
     'Editor web con HTML, CSS, vista previa aislada, Tailwind CSS opcional y ejemplos integrados.',
     'Biblioteca visual con diseños importables de carteles, tarjetas de producto y portadas de videojuegos.',
     'Asistente BYOK para Graphics con incorporación optativa del contexto del diseño.',
+    'Importación de imágenes generadas por IA desde los catálogos compartidos como capas editables.',
     'Guardado de recursos gráficos y páginas web dentro de proyectos del IDE mediante la API Graphics de NoduStudio Engine.',
     'Acceso al foro y a la biblioteca compartidos de NoduStudio Suite.'
   ],

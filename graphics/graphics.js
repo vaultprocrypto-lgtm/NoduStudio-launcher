@@ -131,7 +131,7 @@ export default {
           height = saved.height;
           title = typeof saved.title === 'string' ? saved.title.slice(0, 80) : title;
           for (const entry of saved.layers) {
-            if (typeof entry.png !== 'string' || !entry.png.startsWith('data:image/png;base64,') || entry.png.length > 8_000_000) {
+            if (typeof entry.png !== 'string' || !entry.png.startsWith('data:image/png;base64,') || entry.png.length > 16_000_000) {
               throw new Error('Una capa guardada no es válida');
             }
             const layer = makeLayer(nextId++, String(entry.name || t('Capa')).slice(0, 60), width, height);
@@ -843,6 +843,7 @@ export default {
                 { ico: 'plus', txt: 'Nueva creación', fn: nuevaCreacion },
                 { ico: 'gear', txt: 'Ajustes de Graphics', ruta: 'graphics/settings' },
                 { ico: 'wand', txt: 'Asistente IA de Graphics', fn: () => app.use('ia').abrirProducto('graphics', { nombre: `${title}.html`, texto: `HTML:\n${webHtml}\n\nCSS:\n${webCss}` }) },
+                { ico: 'link', txt: 'Conectores y capacidades', ruta: 'conectores' },
                 { ico: 'book', txt: 'Biblioteca visual', ruta: 'biblioteca' },
                 { ico: 'out', txt: 'Suite Launcher', ruta: 'launcher' }
               ] });
@@ -1076,6 +1077,36 @@ export default {
       updateHistoryButtons();
 
       if (routeCtx?.params?.[0] === 'example' && routeCtx.params[1]) await loadVisualExample(routeCtx.params[1]);
+      if (routeCtx?.q?.imageId) {
+        const requestedScope = ['ide', 'graphics', 'ai'].includes(routeCtx.q.scope) ? routeCtx.q.scope : null;
+        let asset = null;
+        for (const scope of requestedScope ? [requestedScope] : ['ide', 'graphics', 'ai']) {
+          const catalog = await datos.kvGet(`ai_catalog_${scope}_v1`, []);
+          asset = Array.isArray(catalog) ? catalog.find(item => item?.id === routeCtx.q.imageId && item?.type === 'image') : null;
+          if (asset) break;
+        }
+        if (!asset || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(asset.imageData || '') || asset.imageData.length > 8_000_000) {
+          setStatus(t('No se encontró una imagen generada válida en el catálogo.'), true);
+        } else if (layers.length >= MAX_LAYERS) {
+          setStatus(t('Has alcanzado el límite de capas'), true);
+        } else {
+          try {
+            const image = await loadImage(asset.imageData);
+            rememberHistory();
+            const layer = freshLayer(String(asset.title || t('Imagen generada')).slice(0, 60));
+            const scale = Math.min(width / image.width, height / image.height);
+            const imageWidth = image.width * scale, imageHeight = image.height * scale;
+            layer.ctx.drawImage(image, (width - imageWidth) / 2, (height - imageHeight) / 2, imageWidth, imageHeight);
+            title = String(asset.title || t('Imagen generada')).slice(0, 80);
+            el.querySelector('[data-title]').value = title;
+            renderLayers(); paint(); await persist();
+            setStatus(t('Imagen generada importada como una nueva capa'));
+          } catch (error) {
+            setStatus(t('No se pudo cargar la imagen'), true);
+            console.error('[graphics] no se pudo importar la imagen generada', error);
+          }
+        }
+      }
       return () => { clearTimeout(webSaveTimer); controller.abort(); };
     }
 

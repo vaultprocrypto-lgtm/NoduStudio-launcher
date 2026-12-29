@@ -13,6 +13,7 @@
  * Seguridad: todo texto se escapa con esc(). Datos locales nunca se borran al cerrar sesión o eliminar la cuenta.
  */
 import { esc, APP } from '../main.js';
+import { conectarPreferencias, preferenciasHTML } from '../interfaz/preferencias.js';
 
 const P = { // iconos (trazo)
   logo: 'M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0'
@@ -149,10 +150,7 @@ export default {
       const selectorIdioma = () => {
         const idiomas = app.has('idiomas') ? app.use('idiomas') : null;
         const temas = app.has('temas') ? app.use('temas') : null;
-        return `<div class="auth-preferences">
-          ${idiomas ? `<label class="auth-language">${esc(t('Idioma'))}<select class="campo" data-login-language aria-label="${esc(t('Idioma'))}">${idiomas.lista().map(([codigo, nombre]) => `<option value="${codigo}" ${codigo === idiomas.idioma() ? 'selected' : ''}>${esc(nombre)}</option>`).join('')}</select></label>` : ''}
-          ${temas ? `<label class="auth-language">${esc(t('Tema'))}<select class="campo" data-login-theme aria-label="${esc(t('Tema'))}">${temas.lista().map(([id, nombre]) => `<option value="${id}" ${id === temas.actual().pref ? 'selected' : ''}>${esc(t(nombre))}</option>`).join('')}</select></label>` : ''}
-        </div>`;
+        return `<div class="auth-preferences">${preferenciasHTML(idiomas, temas, t, esc)}</div>`;
       };
       const showcase = `<aside class="auth-showcase"><div class="auth-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${escaparHtml(APP.nombre)}</span></div><p class="auth-tagline">${escapar('Un ecosistema. Múltiples herramientas. Una experiencia conectada.')}</p><p class="auth-intro">${escapar('Centro de acceso y gestión del ecosistema NoduStudio Suite')}</p>
         <div class="auth-art" aria-hidden="true"><div class="auth-art-top"><span></span><span></span><span></span><i>main.js</i></div><div class="auth-code"><span class="auth-line">01</span><code><b>const</b> project = <em>"NoduStudio"</em>;</code><span class="auth-line">02</span><code><b>function</b> create() {</code><span class="auth-line">03</span><code>&nbsp;&nbsp;<b>return</b> true;</code><span class="auth-line">04</span><code>}</code></div></div></aside>`;
@@ -192,16 +190,13 @@ export default {
         else if (a === 'invitado') invitado();
         else if (a === 'olvido') { const m = el.querySelector('#e').value.trim(); if (m) olvido(m); else el.querySelector('#err').textContent = t('Escribe tu correo arriba'); }
       };
-      const cambiarIdioma = e => {
-        if (e.target.matches('[data-login-language]')) app.use('idiomas').cambiar(e.target.value);
-        else if (e.target.matches('[data-login-theme]')) app.use('temas').aplicar(e.target.value);
-      };
       const envia = async e => {
         e.preventDefault(); const ok = el.querySelector('#ok'); ok.disabled = true;
         await correo(tipo, el.querySelector('#e').value.trim(), el.querySelector('#c').value, el.querySelector('#n')?.value); ok.disabled = false;
       };
-      pinta(); el.addEventListener('click', click); el.addEventListener('submit', envia); el.addEventListener('change', cambiarIdioma);
-      return () => { el.removeEventListener('click', click); el.removeEventListener('submit', envia); el.removeEventListener('change', cambiarIdioma); };
+      pinta(); const desconectarPreferencias = conectarPreferencias(el, app);
+      el.addEventListener('click', click); el.addEventListener('submit', envia);
+      return () => { desconectarPreferencias(); el.removeEventListener('click', click); el.removeEventListener('submit', envia); };
     }
 
     function cargando(el) {

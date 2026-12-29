@@ -2,8 +2,9 @@ import { esc, VERSION, CAMBIOS_VERSION } from './main.js';
 import { TABLERO_VERSION } from './interfaz/ui.js';
 import { GRAPHICS_VERSION, GRAPHICS_CHANGES } from './graphics/metadata.js';
 import { AI_VERSION, AI_CHANGES } from './ia/metadata.js';
+import { conectarPreferencias, preferenciasHTML } from './interfaz/preferencias.js';
 
-export const LAUNCHER_VERSION = '1.0.2 Beta';
+export const LAUNCHER_VERSION = '1.0.3 Beta';
 
 const LAUNCHER_CHANGES = {
   added: [
@@ -11,7 +12,8 @@ const LAUNCHER_CHANGES = {
     'Notas de versión independientes para cada producto de la Suite.',
     'NoduStudio Graphics añade herramientas de edición por capas, ejemplos visuales y ajustes independientes.',
     'NoduStudio AI está disponible en Alpha con BYOK, historial y catálogo de respuestas.',
-    'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.'
+    'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.',
+    'Centro de conectores y capacidades con más de 30 servicios y requisitos documentados.'
   ],
   fixed: [
     'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.'
@@ -99,10 +101,7 @@ function header(cuenta, user, t, onUpdates, app) {
       <img src="assets/iconos/marca.png" alt="" width="40" height="40">
       <span>NoduStudio <b>Suite</b></span>
     </a>
-    <div class="suite-header-tools">
-      <label>${esc(t('Idioma'))}<select class="campo" data-suite-language aria-label="${esc(t('Idioma'))}">${idiomas.lista().map(([code, name]) => `<option value="${code}" ${code === idiomas.idioma() ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      <label>${esc(t('Tema'))}<select class="campo" data-suite-theme aria-label="${esc(t('Tema'))}">${temas.lista().map(([id, name]) => `<option value="${id}" ${id === temas.actual().pref ? 'selected' : ''}>${esc(t(name))}</option>`).join('')}</select></label>
-    </div>
+    <div class="suite-header-tools">${preferenciasHTML(idiomas, temas, t, esc)}</div>
     <div class="suite-account">${action}
       <button class="suite-notifications" type="button" data-suite-notifications aria-label="${esc(t('Notificaciones'))}" title="${esc(t('Notificaciones'))}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 13h4"/></svg>
@@ -135,8 +134,7 @@ function bindHeader(el, cuenta, app, t) {
   };
   updateCount(api?.contador() || 0);
   const off = app.bus?.on('notif:count', updateCount) || (() => {});
-  el.querySelector('[data-suite-language]')?.addEventListener('change', event => app.use('idiomas').cambiar(event.target.value));
-  el.querySelector('[data-suite-theme]')?.addEventListener('change', event => app.use('temas').aplicar(event.target.value));
+  const desconectarPreferencias = conectarPreferencias(el, app);
   notifications?.addEventListener('click', async () => {
     if (!api) return;
     try {
@@ -156,7 +154,7 @@ function bindHeader(el, cuenta, app, t) {
       app.toast(t('No se pudieron cargar las notificaciones'));
     }
   });
-  return off;
+  return () => { off(); desconectarPreferencias(); };
 }
 
 function render(el, app) {
@@ -170,6 +168,7 @@ function render(el, app) {
       <p class="suite-kicker">NODUSTUDIO SUITE LAUNCHER <span class="suite-version">${esc(t('Versión'))} ${LAUNCHER_VERSION}</span></p>
       <h1 id="suite-title">${esc(t('Un ecosistema. Múltiples herramientas. Una experiencia conectada.'))}</h1>
       <p>${esc(t('Centro de acceso y gestión del ecosistema NoduStudio Suite'))}</p>
+      <a class="btn btn-primario suite-connectors-cta" href="#/conectores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.71m2.72 6.36a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.71"/></svg>${esc(t('Conectores y capacidades'))}<span class="suite-connectors-count">30+</span></a>
     </section>
     <section class="suite-products" aria-labelledby="suite-products-title">
       <div class="suite-section-heading">
