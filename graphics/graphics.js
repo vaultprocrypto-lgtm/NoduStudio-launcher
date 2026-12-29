@@ -1,16 +1,20 @@
 import { esc } from '../main.js';
 import { GRAPHICS_VERSION } from './metadata.js';
+import { GRAPHICS_EXAMPLES, previewDocument } from './examples.js';
 import { crearZip, leerZip } from '../plataforma/zip.js';
 
 const WORKSPACE_KEY = 'graphics_workspace_v1';
 const WEB_WORKSPACE_KEY = 'graphics_web_workspace_v1';
+const SETTINGS_KEY = 'graphics_settings_v1';
 const DEFAULT_WIDTH = 960, DEFAULT_HEIGHT = 640, MAX_DIMENSION = 2048, MAX_LAYERS = 20;
 const MAX_ARCHIVE_SIZE = 60_000_000;
 const MAX_HISTORY_STATES = 4, MAX_HISTORY_BYTES = 24_000_000;
 const TOOLS = [
-  ['brush', 'Pincel'], ['eraser', 'Borrador'], ['line', 'Línea'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'],
+  ['move', 'Mover'], ['select', 'Selección'], ['brush', 'Pincel'], ['eraser', 'Borrador'], ['line', 'Línea'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'],
   ['text', 'Texto'], ['crop', 'Recortar'], ['eyedropper', 'Cuentagotas']
 ];
+const BLEND_MODES = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten'];
+const DEFAULT_SETTINGS = Object.freeze({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, color: '#5b5bd6', brushSize: 8, brushOpacity: 100, font: 'sans-serif', zoom: 100, background: 'checkerboard' });
 const WEB_EXAMPLES = [
   {
     id: 'gradient-card',
@@ -33,7 +37,7 @@ function makeLayer(id, name, width, height) {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo crear la capa gráfica');
-  return { id, name, visible: true, opacity: 1, canvas, ctx };
+  return { id, name, visible: true, opacity: 1, blendMode: 'source-over', canvas, ctx };
 }
 
 function loadImage(source) {
@@ -64,12 +68,27 @@ export function validarWorkspaceGraphics(data) {
   for (const layer of data.layers) {
     if (!layer || typeof layer.name !== 'string' || layer.name.length > 60 ||
         typeof layer.visible !== 'boolean' || !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1 ||
+        (layer.blendMode !== undefined && !BLEND_MODES.includes(layer.blendMode)) ||
         typeof layer.file !== 'string' || !/^nodustudio-graphics\/layers\/layer-\d+\.png$/.test(layer.file) || paths.has(layer.file)) {
       return 'El archivo contiene una capa no válida.';
     }
     paths.add(layer.file);
   }
   return null;
+}
+
+export function validarAjustesGraphics(value = {}) {
+  const settings = { ...DEFAULT_SETTINGS, ...(value && typeof value === 'object' ? value : {}) };
+  const entero = (n, minimo, maximo, defecto) => Number.isInteger(Number(n)) && Number(n) >= minimo && Number(n) <= maximo ? Number(n) : defecto;
+  settings.width = entero(settings.width, 16, MAX_DIMENSION, DEFAULT_WIDTH);
+  settings.height = entero(settings.height, 16, MAX_DIMENSION, DEFAULT_HEIGHT);
+  settings.brushSize = entero(settings.brushSize, 1, 120, DEFAULT_SETTINGS.brushSize);
+  settings.brushOpacity = entero(settings.brushOpacity, 1, 100, DEFAULT_SETTINGS.brushOpacity);
+  settings.zoom = entero(settings.zoom, 25, 200, DEFAULT_SETTINGS.zoom);
+  if (!/^#[0-9a-f]{6}$/i.test(settings.color)) settings.color = DEFAULT_SETTINGS.color;
+  if (!['sans-serif', 'serif', 'monospace', 'cursive'].includes(settings.font)) settings.font = DEFAULT_SETTINGS.font;
+  if (!['checkerboard', 'plain', 'dark'].includes(settings.background)) settings.background = DEFAULT_SETTINGS.background;
+  return settings;
 }
 
 export default {
@@ -81,9 +100,11 @@ export default {
     const engine = app.use('engine').api('graphics');
     const t = key => app.use('idiomas').T(key);
 
-    async function graphics(el) {
-      let width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT, title = t('Mi creación');
-      let nextId = 1, activeId = null, layers = [], tool = 'brush', color = '#5b5bd6', brushSize = 8;
+    async function graphics(el, routeCtx = {}) {
+      const preferences = validarAjustesGraphics(await datos.kvGet(SETTINGS_KEY, {}));
+      let width = preferences.width, height = preferences.height, title = t('Mi creación');
+      let nextId = 1, activeId = null, layers = [], tool = 'brush', color = preferences.color, brushSize = preferences.brushSize;
+      let brushOpacity = preferences.brushOpacity, fontFamily = preferences.font, zoom = preferences.zoom, fillShapes = false, selection = null, floating = null;
       let savedAsset = null, savedWeb = null, undoStack = [], redoStack = [], historyBytes = 0, historyBusy = false;
       const controller = new AbortController(), { signal } = controller;
 
@@ -118,6 +139,7 @@ export default {
             layer.ctx.drawImage(image, 0, 0, width, height);
             layer.visible = entry.visible !== false;
             layer.opacity = Number.isFinite(entry.opacity) ? Math.min(1, Math.max(0, entry.opacity)) : 1;
+            layer.blendMode = BLEND_MODES.includes(entry.blendMode) ? entry.blendMode : 'source-over';
             layers.push(layer);
           }
           activeId = layers.find(layer => layer.visible)?.id ?? layers[0].id;
@@ -142,6 +164,7 @@ export default {
       el.innerHTML = `<main class="graphics-editor">
         <header class="graphics-header">
           <div><a class="graphics-back" href="#/launcher">${esc(t('Volver al Launcher'))}</a><p class="graphics-kicker">NODUSTUDIO GRAPHICS · ${GRAPHICS_VERSION}</p><h1>${esc(t('Editor de imágenes con capas'))}</h1></div>
+          <button class="btn graphics-app-menu" type="button" data-action="app-menu">${esc(t('Menú de Graphics'))}</button>
           <label class="graphics-title">${esc(t('Nombre de la creación'))}<input class="campo" data-title maxlength="80" value="${esc(title)}"></label>
         </header>
         <nav class="graphics-modebar" aria-label="${esc(t('Espacio de trabajo'))}">
@@ -158,15 +181,21 @@ export default {
             <div class="graphics-tool-list">${TOOLS.map(([id, label]) => `<button type="button" class="graphics-tool" data-action="tool" data-tool="${id}" aria-pressed="${id === tool}">${esc(t(label))}</button>`).join('')}</div>
             <label class="graphics-control">${esc(t('Color'))}<input type="color" data-color value="${color}"></label>
             <label class="graphics-control">${esc(t('Tamaño de pincel'))}<span class="graphics-range"><input type="range" data-brush min="1" max="60" value="${brushSize}"><output data-brush-value>${brushSize}</output></span></label>
+            <label class="graphics-control">${esc(t('Opacidad del pincel'))}<span class="graphics-range"><input type="range" data-brush-opacity min="1" max="100" value="${brushOpacity}"><output data-brush-opacity-value>${brushOpacity}%</output></span></label>
+            <label class="graphics-control graphics-fill-toggle"><input type="checkbox" data-fill-shapes> ${esc(t('Rellenar formas'))}</label>
+            <label class="graphics-control">${esc(t('Tipografía'))}<select class="campo" data-font><option value="sans-serif">${esc(t('Sans serif'))}</option><option value="serif" ${fontFamily === 'serif' ? 'selected' : ''}>${esc(t('Serif'))}</option><option value="monospace" ${fontFamily === 'monospace' ? 'selected' : ''}>${esc(t('Monoespaciada'))}</option><option value="cursive" ${fontFamily === 'cursive' ? 'selected' : ''}>${esc(t('Manuscrita'))}</option></select></label>
             <label class="graphics-control">${esc(t('Texto para insertar'))}<input class="campo" data-text maxlength="120" value="${esc(t('Tu texto'))}"></label>
             <label class="graphics-import">${esc(t('Importar imagen'))}<input type="file" data-image accept="image/png,image/jpeg,image/webp"></label>
             <label class="graphics-import">${esc(t('Importar archivo ZIP'))}<input type="file" data-workspace accept=".zip,application/zip"></label>
             <div class="graphics-exports">
               <button class="btn" type="button" data-action="fill-layer">${esc(t('Rellenar capa'))}</button>
               <button class="btn" type="button" data-action="flip-layer">${esc(t('Voltear capa'))}</button>
-              <select class="campo" data-filter aria-label="${esc(t('Filtro de imagen'))}"><option value="none">${esc(t('Sin filtro'))}</option><option value="grayscale">${esc(t('Blanco y negro'))}</option><option value="sepia">${esc(t('Sepia'))}</option><option value="invert">${esc(t('Invertir colores'))}</option><option value="blur">${esc(t('Desenfoque'))}</option></select>
+              <select class="campo" data-filter aria-label="${esc(t('Filtro de imagen'))}"><option value="none">${esc(t('Sin filtro'))}</option><option value="grayscale">${esc(t('Blanco y negro'))}</option><option value="sepia">${esc(t('Sepia'))}</option><option value="invert">${esc(t('Invertir colores'))}</option><option value="blur">${esc(t('Desenfoque'))}</option><option value="brightness">${esc(t('Brillo'))}</option><option value="contrast">${esc(t('Contraste'))}</option><option value="saturate">${esc(t('Saturación'))}</option><option value="hue">${esc(t('Tono'))}</option></select>
               <button class="btn" type="button" data-action="apply-filter">${esc(t('Aplicar filtro a la capa'))}</button>
               <button class="btn" type="button" data-action="rotate-canvas">${esc(t('Girar lienzo 90°'))}</button>
+              <label class="graphics-control">${esc(t('Modo de fusión de la capa'))}<select class="campo" data-blend><option value="source-over">${esc(t('Normal'))}</option><option value="multiply">${esc(t('Multiplicar'))}</option><option value="screen">${esc(t('Trama'))}</option><option value="overlay">${esc(t('Superponer'))}</option><option value="darken">${esc(t('Oscurecer'))}</option><option value="lighten">${esc(t('Aclarar'))}</option></select></label>
+              <label class="graphics-control">${esc(t('Zoom del lienzo'))}<span class="graphics-range"><input type="range" data-zoom min="25" max="200" value="${zoom}"><output data-zoom-value>${zoom}%</output></span></label>
+              <button class="btn" type="button" data-action="clear-selection">${esc(t('Quitar selección'))}</button>
               <button class="btn" type="button" data-action="export-png">${esc(t('Exportar PNG'))}</button>
               <button class="btn" type="button" data-action="export-svg">${esc(t('Exportar SVG'))}</button>
               <button class="btn" type="button" data-action="export-workspace">${esc(t('Exportar proyecto ZIP'))}</button>
@@ -183,7 +212,7 @@ export default {
           </section>
           <aside class="graphics-side">
             <section class="graphics-layers">
-              <div class="graphics-side-heading"><h2>${esc(t('Capas'))}</h2><button class="btn" type="button" data-action="add-layer">${esc(t('Añadir capa'))}</button></div>
+              <div class="graphics-side-heading"><h2>${esc(t('Capas'))}</h2><div><button class="btn" type="button" data-action="duplicate-layer">${esc(t('Duplicar capa'))}</button><button class="btn" type="button" data-action="add-layer">${esc(t('Añadir capa'))}</button></div></div>
               <div class="graphics-layer-list" data-layer-list></div>
               <button class="btn graphics-clear" type="button" data-action="clear-layer">${esc(t('Limpiar capa'))}</button>
             </section>
@@ -230,6 +259,12 @@ export default {
       const stage = el.querySelector('[data-stage]'), ctx = stage.getContext('2d');
       const layerList = el.querySelector('[data-layer-list]'), status = el.querySelector('[data-status]');
       const preview = el.querySelector('[data-web-preview]');
+      function applyZoom() {
+        stage.style.width = `${zoom}%`;
+        stage.style.maxWidth = 'none';
+        stage.closest('.graphics-stage').dataset.background = preferences.background;
+        el.querySelector('[data-zoom-value]').value = `${zoom}%`;
+      }
       const setStatus = (message, error = false) => {
         status.textContent = message;
         status.classList.toggle('is-error', error);
@@ -257,7 +292,7 @@ export default {
           layers: layers.map(layer => {
             const png = layer.canvas.toDataURL('image/png');
             size += png.length;
-            return { id: layer.id, name: layer.name, visible: layer.visible, opacity: layer.opacity, png };
+            return { id: layer.id, name: layer.name, visible: layer.visible, opacity: layer.opacity, blendMode: layer.blendMode, png };
           })
         };
         return size <= MAX_HISTORY_BYTES ? { state, size } : null;
@@ -298,10 +333,12 @@ export default {
           layer.ctx.drawImage(image, 0, 0, state.width, state.height);
           layer.visible = entry.visible;
           layer.opacity = entry.opacity;
+          layer.blendMode = BLEND_MODES.includes(entry.blendMode) ? entry.blendMode : 'source-over';
           restored.push(layer);
         }
         width = state.width; height = state.height; title = state.title; nextId = state.nextId;
         layers = restored; activeId = layers.some(layer => layer.id === state.activeId) ? state.activeId : layers[0]?.id;
+        floating = null; selection = null;
         el.querySelector('[data-title]').value = title;
         el.querySelector('[data-width]').value = String(width);
         el.querySelector('[data-height]').value = String(height);
@@ -337,7 +374,7 @@ export default {
         await datos.kvSet(WORKSPACE_KEY, {
           version: 1, width, height, title,
           layers: layers.map(layer => ({
-            name: layer.name, visible: layer.visible, opacity: layer.opacity,
+            name: layer.name, visible: layer.visible, opacity: layer.opacity, blendMode: layer.blendMode,
             png: layer.canvas.toDataURL('image/png')
           }))
         });
@@ -365,24 +402,40 @@ export default {
         for (const layer of layers) {
           if (!layer.visible) continue;
           ctx.globalAlpha = layer.opacity;
+          ctx.globalCompositeOperation = layer.blendMode || 'source-over';
           ctx.drawImage(layer.canvas, 0, 0);
         }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        if (floating) ctx.drawImage(floating.canvas, floating.x, floating.y);
+        if (selection) {
+          ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([6, 4]); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, width / 640);
+          ctx.strokeRect(selection.x, selection.y, selection.width, selection.height); ctx.restore();
+        }
+      }
+
+      function rectangle(from, to) {
+        const x = Math.max(0, Math.floor(Math.min(from.x, to.x))), y = Math.max(0, Math.floor(Math.min(from.y, to.y)));
+        const right = Math.min(width, Math.ceil(Math.max(from.x, to.x))), bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y)));
+        return { x, y, width: right - x, height: bottom - y };
+      }
+      function clipSelection(context) {
+        if (!selection) return;
+        context.beginPath(); context.rect(selection.x, selection.y, selection.width, selection.height); context.clip();
       }
 
       function cropCanvas(from, to) {
-        const left = Math.max(0, Math.floor(Math.min(from.x, to.x))), top = Math.max(0, Math.floor(Math.min(from.y, to.y)));
-        const right = Math.min(width, Math.ceil(Math.max(from.x, to.x))), bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y)));
-        const nextWidth = right - left, nextHeight = bottom - top;
+        const bounds = rectangle(from, to), { x: left, y: top, width: nextWidth, height: nextHeight } = bounds;
         if (nextWidth < 16 || nextHeight < 16) { setStatus(t('Selecciona un área de al menos 16 píxeles'), true); return false; }
         layers = layers.map(layer => {
           const cropped = makeLayer(layer.id, layer.name, nextWidth, nextHeight);
           cropped.ctx.drawImage(layer.canvas, left, top, nextWidth, nextHeight, 0, 0, nextWidth, nextHeight);
           cropped.visible = layer.visible;
           cropped.opacity = layer.opacity;
+          cropped.blendMode = layer.blendMode;
           return cropped;
         });
         width = nextWidth; height = nextHeight;
+        selection = null;
         stage.width = width; stage.height = height;
         el.querySelector('[data-width]').value = String(width);
         el.querySelector('[data-height]').value = String(height);
@@ -399,6 +452,7 @@ export default {
         flipped.ctx.drawImage(layer.canvas, 0, 0);
         flipped.visible = layer.visible;
         flipped.opacity = layer.opacity;
+        flipped.blendMode = layer.blendMode;
         layers[layers.indexOf(layer)] = flipped;
         paint();
       }
@@ -412,6 +466,7 @@ export default {
           rotated.ctx.drawImage(layer.canvas, 0, 0);
           rotated.visible = layer.visible;
           rotated.opacity = layer.opacity;
+          rotated.blendMode = layer.blendMode;
           return rotated;
         });
         width = nextWidth; height = nextHeight;
@@ -424,7 +479,7 @@ export default {
       function applyFilter() {
         const layer = current(), filter = el.querySelector('[data-filter]').value;
         if (!layer || filter === 'none') return;
-        const filters = { grayscale: 'grayscale(1)', sepia: 'sepia(1)', invert: 'invert(1)', blur: 'blur(3px)' };
+        const filters = { grayscale: 'grayscale(1)', sepia: 'sepia(1)', invert: 'invert(1)', blur: 'blur(3px)', brightness: 'brightness(1.25)', contrast: 'contrast(1.3)', saturate: 'saturate(1.8)', hue: 'hue-rotate(45deg)' };
         const source = makeLayer(layer.id, layer.name, width, height);
         source.ctx.drawImage(layer.canvas, 0, 0);
         layer.ctx.clearRect(0, 0, width, height);
@@ -441,12 +496,15 @@ export default {
             <button class="graphics-layer-visible" type="button" data-action="visibility" data-id="${layer.id}" aria-label="${esc(t(layer.visible ? 'Ocultar capa' : 'Mostrar capa'))}">${layer.visible ? '●' : '○'}</button>
             <button class="graphics-layer-select" type="button" data-action="select-layer" data-id="${layer.id}">${esc(layer.name)}</button>
             <input class="graphics-layer-name" data-layer-name data-id="${layer.id}" aria-label="${esc(t('Nombre de capa'))}" value="${esc(layer.name)}">
+            <select class="graphics-layer-blend" data-layer-blend data-id="${layer.id}" aria-label="${esc(t('Modo de fusión de la capa'))}">${BLEND_MODES.map((mode, i) => `<option value="${mode}" ${layer.blendMode === mode ? 'selected' : ''}>${esc(t(['Normal', 'Multiplicar', 'Trama', 'Superponer', 'Oscurecer', 'Aclarar'][i]))}</option>`).join('')}</select>
             <button class="graphics-layer-order" type="button" data-action="layer-up" data-id="${layer.id}" aria-label="${esc(t('Subir capa'))}" ${index === layers.length - 1 ? 'disabled' : ''}>↑</button>
             <button class="graphics-layer-order" type="button" data-action="layer-down" data-id="${layer.id}" aria-label="${esc(t('Bajar capa'))}" ${index === 0 ? 'disabled' : ''}>↓</button>
             <button class="graphics-layer-delete" type="button" data-action="delete-layer" data-id="${layer.id}" aria-label="${esc(t('Eliminar capa'))}" ${layers.length === 1 ? 'disabled' : ''}>×</button>
             <label class="graphics-layer-opacity">${esc(t('Opacidad'))}<input type="range" min="0" max="100" value="${Math.round(layer.opacity * 100)}" data-opacity data-id="${layer.id}"></label>
           </div>`;
         }).join('');
+        const blend = el.querySelector('[data-blend]');
+        if (blend) blend.value = current()?.blendMode || 'source-over';
       }
 
       function coords(event) {
@@ -459,7 +517,9 @@ export default {
 
       function stroke(ctx_, from, to, erase = false) {
         ctx_.save();
+        clipSelection(ctx_);
         ctx_.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+        ctx_.globalAlpha = brushOpacity / 100;
         ctx_.strokeStyle = color;
         ctx_.fillStyle = color;
         ctx_.lineWidth = brushSize * width / stage.getBoundingClientRect().width;
@@ -479,7 +539,9 @@ export default {
 
       function shape(ctx_, kind, from, to) {
         ctx_.save();
+        clipSelection(ctx_);
         ctx_.strokeStyle = color;
+        ctx_.fillStyle = color; ctx_.globalAlpha = brushOpacity / 100;
         ctx_.lineWidth = brushSize * width / stage.getBoundingClientRect().width;
         ctx_.lineCap = 'round';
         ctx_.lineJoin = 'round';
@@ -496,6 +558,7 @@ export default {
         } else {
           ctx_.ellipse((from.x + to.x) / 2, (from.y + to.y) / 2, Math.abs(to.x - from.x) / 2, Math.abs(to.y - from.y) / 2, 0, 0, Math.PI * 2);
         }
+        if (fillShapes && !['line', 'crop'].includes(kind)) ctx_.fill();
         ctx_.stroke();
         ctx_.restore();
       }
@@ -520,12 +583,28 @@ export default {
           if (!text) { setStatus(t('Escribe el texto que quieres insertar'), true); return; }
           rememberHistory();
           layer.ctx.save();
+          clipSelection(layer.ctx);
           layer.ctx.fillStyle = color;
-          layer.ctx.font = `${Math.max(8, brushSize * width / stage.getBoundingClientRect().width * 2)}px sans-serif`;
+          layer.ctx.globalAlpha = brushOpacity / 100;
+          layer.ctx.font = `${Math.max(8, brushSize * width / stage.getBoundingClientRect().width * 2)}px ${fontFamily}`;
           text.split('\n').forEach((line, index) => layer.ctx.fillText(line, point.x, point.y + index * brushSize * 3));
           layer.ctx.restore();
           paint(); saveLocal();
           return;
+        }
+        if (tool === 'select') {
+          selection = null; drawing = true; origin = previous = point;
+          stage.setPointerCapture(event.pointerId); paint(); return;
+        }
+        if (tool === 'move') {
+          const bounds = selection || { x: 0, y: 0, width, height };
+          const layerCopy = makeLayer(layer.id, layer.name, width, height);
+          if (selection) layerCopy.ctx.drawImage(layer.canvas, bounds.x, bounds.y, bounds.width, bounds.height, bounds.x, bounds.y, bounds.width, bounds.height);
+          else layerCopy.ctx.drawImage(layer.canvas, 0, 0);
+          rememberHistory();
+          layer.ctx.clearRect(bounds.x, bounds.y, bounds.width, bounds.height);
+          floating = { canvas: layerCopy.canvas, x: 0, y: 0, start: point, bounds, selected: !!selection };
+          drawing = true; origin = point; stage.setPointerCapture(event.pointerId); paint(); return;
         }
         rememberHistory();
         drawing = true;
@@ -537,7 +616,18 @@ export default {
       const pointerMove = event => {
         if (!drawing) return;
         const layer = current(), point = coords(event);
-        if (tool === 'brush' || tool === 'eraser') {
+        if (tool === 'select') {
+          paint();
+          const area = rectangle(origin, point);
+          ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#fff'; ctx.strokeRect(area.x, area.y, area.width, area.height); ctx.restore();
+        } else if (tool === 'move' && floating) {
+          const minX = floating.selected ? -floating.bounds.x : -width, minY = floating.selected ? -floating.bounds.y : -height;
+          const maxX = floating.selected ? width - floating.bounds.x - floating.bounds.width : width;
+          const maxY = floating.selected ? height - floating.bounds.y - floating.bounds.height : height;
+          floating.x = Math.min(maxX, Math.max(minX, point.x - floating.start.x));
+          floating.y = Math.min(maxY, Math.max(minY, point.y - floating.start.y));
+          paint();
+        } else if (tool === 'brush' || tool === 'eraser') {
           stroke(layer.ctx, previous, point, tool === 'eraser');
           previous = point;
           paint();
@@ -551,10 +641,17 @@ export default {
         const layer = current(), point = coords(event);
         if (tool === 'crop') {
           if (cropCanvas(origin, point)) saveLocal();
+        } else if (tool === 'select') {
+          const area = rectangle(origin, point);
+          selection = area.width > 0 && area.height > 0 ? area : null;
+        } else if (tool === 'move' && floating) {
+          layer.ctx.drawImage(floating.canvas, floating.x, floating.y);
+          if (floating.selected && selection) selection = { ...selection, x: Math.max(0, Math.min(width - selection.width, selection.x + floating.x)), y: Math.max(0, Math.min(height - selection.height, selection.y + floating.y)) };
+          floating = null;
         } else if (tool !== 'brush' && tool !== 'eraser') shape(layer.ctx, tool, origin, point);
         drawing = false;
         paint();
-        if (tool !== 'crop') saveLocal();
+        if (!['crop', 'select'].includes(tool)) saveLocal();
       };
 
       stage.addEventListener('pointerdown', pointerDown, { signal });
@@ -564,7 +661,7 @@ export default {
 
       function toSvg() {
         const content = layers.filter(layer => layer.visible && layer.opacity > 0).map(layer =>
-          `<image x="0" y="0" width="${width}" height="${height}" opacity="${layer.opacity}" href="${layer.canvas.toDataURL('image/png')}"/>`
+          `<image x="0" y="0" width="${width}" height="${height}" opacity="${layer.opacity}" style="mix-blend-mode:${layer.blendMode === 'source-over' ? 'normal' : layer.blendMode}" href="${layer.canvas.toDataURL('image/png')}"/>`
         ).join('');
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${xmlText(title)}">${content}</svg>`;
       }
@@ -579,7 +676,7 @@ export default {
         const entries = [], manifest = {
           version: 1, title, width, height,
           layers: layers.map((layer, index) => ({
-            name: layer.name, visible: layer.visible, opacity: layer.opacity,
+            name: layer.name, visible: layer.visible, opacity: layer.opacity, blendMode: layer.blendMode,
             file: `nodustudio-graphics/layers/layer-${index + 1}.png`
           })),
           web: { html: webHtml, css: webCss, tailwind: useTailwind }
@@ -645,9 +742,14 @@ export default {
       }
 
       async function download(type) {
-        const blob = type === 'image/svg+xml'
-          ? new Blob([toSvg()], { type })
-          : await new Promise((resolve, reject) => stage.toBlob(result => result ? resolve(result) : reject(new Error('No se pudo exportar el lienzo')), type));
+        const previousSelection = selection;
+        selection = null; paint();
+        let blob;
+        try {
+          blob = type === 'image/svg+xml'
+            ? new Blob([toSvg()], { type })
+            : await new Promise((resolve, reject) => stage.toBlob(result => result ? resolve(result) : reject(new Error('No se pudo exportar el lienzo')), type));
+        } finally { selection = previousSelection; paint(); }
         const fileName = `${title.trim() || 'creacion'}.${type === 'image/png' ? 'png' : 'svg'}`;
         const url = URL.createObjectURL(blob), link = document.createElement('a');
         link.href = url;
@@ -679,6 +781,43 @@ export default {
         await persist();
       }
 
+      async function loadVisualExample(id) {
+        const example = GRAPHICS_EXAMPLES.find(item => item.id === id);
+        if (!example) throw new Error(t('No se encontró el ejemplo visual'));
+        if (layers.length >= MAX_LAYERS && layers.length === MAX_LAYERS) {
+          setStatus(t('El ejemplo sustituirá el documento actual.'), false);
+        }
+        const url = URL.createObjectURL(new Blob([example.svg], { type: 'image/svg+xml' }));
+        try {
+          const image = await loadImage(url);
+          rememberHistory();
+          width = DEFAULT_WIDTH; height = DEFAULT_HEIGHT; title = example.title;
+          layers = []; nextId = 1;
+          const layer = freshLayer(example.title);
+          layer.ctx.drawImage(image, 0, 0, width, height);
+          selection = null; floating = null;
+          webHtml = example.html; webCss = example.css; useTailwind = false;
+          el.querySelector('[data-title]').value = title;
+          el.querySelector('[data-width]').value = String(width); el.querySelector('[data-height]').value = String(height);
+          el.querySelector('[data-web-html]').value = webHtml; el.querySelector('[data-web-css]').value = webCss;
+          el.querySelector('[data-tailwind]').checked = false;
+          stage.width = width; stage.height = height;
+          renderLayers(); paint(); updateWebPreview();
+          await persist(); await saveWebLocal();
+          setStatus(`${t('Ejemplo visual importado')}: ${example.title}`);
+        } finally { URL.revokeObjectURL(url); }
+      }
+
+      async function nuevaCreacion() {
+        rememberHistory();
+        width = preferences.width; height = preferences.height; title = t('Mi creación');
+        layers = []; nextId = 1; selection = null; floating = null;
+        const layer = freshLayer();
+        el.querySelector('[data-title]').value = title; el.querySelector('[data-width]').value = String(width); el.querySelector('[data-height]').value = String(height);
+        stage.width = width; stage.height = height;
+        renderLayers(); paint(); await persist();
+      }
+
       function findLayer(id) {
         return layers.find(layer => layer.id === Number(id));
       }
@@ -699,6 +838,15 @@ export default {
         try {
           const id = Number(button.dataset.id), layer = findLayer(id);
           switch (button.dataset.action) {
+            case 'app-menu':
+              app.use('ui').menu({ titulo: 'NoduStudio Graphics', items: [
+                { ico: 'plus', txt: 'Nueva creación', fn: nuevaCreacion },
+                { ico: 'gear', txt: 'Ajustes de Graphics', ruta: 'graphics/settings' },
+                { ico: 'wand', txt: 'Asistente IA de Graphics', fn: () => app.use('ia').abrirProducto('graphics', { nombre: `${title}.html`, texto: `HTML:\n${webHtml}\n\nCSS:\n${webCss}` }) },
+                { ico: 'book', txt: 'Biblioteca visual', ruta: 'biblioteca' },
+                { ico: 'out', txt: 'Suite Launcher', ruta: 'launcher' }
+              ] });
+              break;
             case 'tool':
               tool = button.dataset.tool;
               el.querySelectorAll('[data-action=tool]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -710,6 +858,14 @@ export default {
               if (layers.length >= MAX_LAYERS) { setStatus(t('Has alcanzado el límite de capas'), true); return; }
               rememberHistory();
               freshLayer(); renderLayers(); paint(); await persist(); break;
+            case 'duplicate-layer':
+              if (layer && layers.length < MAX_LAYERS) {
+                rememberHistory();
+                const duplicate = makeLayer(nextId++, `${layer.name} (${t('copia')})`, width, height);
+                duplicate.ctx.drawImage(layer.canvas, 0, 0); duplicate.visible = layer.visible; duplicate.opacity = layer.opacity; duplicate.blendMode = layer.blendMode;
+                layers.splice(layers.indexOf(layer) + 1, 0, duplicate); activeId = duplicate.id; renderLayers(); paint(); await persist();
+              } else if (layers.length >= MAX_LAYERS) setStatus(t('Has alcanzado el límite de capas'), true);
+              break;
             case 'delete-layer':
               if (layer && layers.length > 1) { rememberHistory(); layers = layers.filter(item => item !== layer); activeId = layers.at(-1).id; renderLayers(); paint(); await persist(); }
               break;
@@ -728,6 +884,8 @@ export default {
               break;
             case 'clear-layer':
               if (current()) { rememberHistory(); current().ctx.clearRect(0, 0, width, height); paint(); await persist(); } break;
+            case 'clear-selection':
+              selection = null; paint(); break;
             case 'resize': {
               const newWidth = Number(el.querySelector('[data-width]').value), newHeight = Number(el.querySelector('[data-height]').value);
               if (!Number.isInteger(newWidth) || !Number.isInteger(newHeight) || newWidth < 16 || newHeight < 16 || newWidth > MAX_DIMENSION || newHeight > MAX_DIMENSION) {
@@ -740,6 +898,7 @@ export default {
                 resized.ctx.drawImage(item.canvas, 0, 0);
                 resized.visible = item.visible;
                 resized.opacity = item.opacity;
+                resized.blendMode = item.blendMode;
                 Object.assign(item, resized);
               }
               stage.width = width; stage.height = height;
@@ -831,10 +990,18 @@ export default {
 
       const onInput = event => {
         const target = event.target;
-        if (target.matches('[data-color]')) color = target.value;
+        if (target.matches('[data-color]')) { color = target.value; preferences.color = color; datos.kvSet(SETTINGS_KEY, preferences); }
         else if (target.matches('[data-brush]')) {
           brushSize = Number(target.value);
+          preferences.brushSize = brushSize; datos.kvSet(SETTINGS_KEY, preferences);
           el.querySelector('[data-brush-value]').value = String(brushSize);
+        } else if (target.matches('[data-brush-opacity]')) {
+          brushOpacity = Number(target.value); preferences.brushOpacity = brushOpacity; datos.kvSet(SETTINGS_KEY, preferences);
+          el.querySelector('[data-brush-opacity-value]').value = `${brushOpacity}%`;
+        } else if (target.matches('[data-zoom]')) {
+          zoom = Number(target.value); preferences.zoom = zoom; applyZoom(); datos.kvSet(SETTINGS_KEY, preferences);
+        } else if (target.matches('[data-fill-shapes]')) {
+          fillShapes = target.checked;
         } else if (target.matches('[data-title]')) {
           title = target.value.slice(0, 80);
           savedAsset = null;
@@ -845,6 +1012,11 @@ export default {
         } else if (target.matches('[data-opacity]')) {
           const layer = findLayer(target.dataset.id);
           if (layer) { layer.opacity = Number(target.value) / 100; paint(); }
+        } else if (target.matches('[data-layer-blend],[data-blend]')) {
+          const layer = target.matches('[data-blend]') ? current() : findLayer(target.dataset.id);
+          if (layer && BLEND_MODES.includes(target.value)) { layer.blendMode = target.value; paint(); }
+        } else if (target.matches('[data-font]')) {
+          fontFamily = target.value; preferences.font = fontFamily; datos.kvSet(SETTINGS_KEY, preferences);
         } else if (target.matches('[data-web-html]')) {
           webHtml = target.value;
           savedWeb = null;
@@ -862,7 +1034,7 @@ export default {
         const target = event.target;
         if (target.matches('[data-title]')) { title = target.value.trim().slice(0, 80) || t('Mi creación'); target.value = title; await saveLocal(); }
         if (target.matches('[data-layer-name]')) { renderLayers(); await saveLocal(); }
-        if (target.matches('[data-opacity]')) await saveLocal();
+        if (target.matches('[data-opacity],[data-layer-blend],[data-blend]')) { renderLayers(); await saveLocal(); }
         if (target.matches('[data-tailwind]')) {
           useTailwind = target.checked;
           savedWeb = null;
@@ -882,7 +1054,7 @@ export default {
         }
       };
       const onFocusIn = event => {
-        if (event.target.matches('[data-layer-name],[data-opacity]')) rememberHistory();
+        if (event.target.matches('[data-layer-name],[data-opacity],[data-layer-blend],[data-blend]')) rememberHistory();
       };
       const onHistoryKey = event => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || !['z', 'y'].includes(event.key.toLowerCase())) return;
@@ -899,15 +1071,72 @@ export default {
       document.addEventListener('keydown', onHistoryKey, { signal });
       renderLayers();
       paint();
+      applyZoom();
       updateWebPreview();
       updateHistoryButtons();
 
+      if (routeCtx?.params?.[0] === 'example' && routeCtx.params[1]) await loadVisualExample(routeCtx.params[1]);
       return () => { clearTimeout(webSaveTimer); controller.abort(); };
     }
 
-    return { _graphics: graphics };
+    async function ajustes(el) {
+      const saved = validarAjustesGraphics(await datos.kvGet(SETTINGS_KEY, {}));
+      el.innerHTML = `<main class="graphics-settings">
+        <header class="graphics-settings-header"><div><a class="graphics-back" href="#/graphics">${esc(t('Volver a Graphics'))}</a><p class="graphics-kicker">NODUSTUDIO GRAPHICS · ${GRAPHICS_VERSION}</p><h1>${esc(t('Ajustes de Graphics'))}</h1></div><button class="btn" type="button" data-graphics-menu>${esc(t('Menú de Graphics'))}</button></header>
+        <nav class="graphics-settings-nav"><a class="chip" href="#/ajustes">${esc(t('Ajustes generales'))}</a><a class="chip" href="#/ajustes/ide">${esc(t('Ajustes del IDE'))}</a><a class="chip on" href="#/graphics/settings">${esc(t('Ajustes de Graphics'))}</a></nav>
+        <form class="graphics-settings-form">
+          <section><h2>${esc(t('Nuevo lienzo'))}</h2><p>${esc(t('Estos valores se usan al crear una nueva imagen; no cambian el documento actual.'))}</p><div class="graphics-settings-grid">
+            <label>${esc(t('Ancho predeterminado'))}<input class="campo" name="width" type="number" min="16" max="${MAX_DIMENSION}" value="${saved.width}" required></label>
+            <label>${esc(t('Alto predeterminado'))}<input class="campo" name="height" type="number" min="16" max="${MAX_DIMENSION}" value="${saved.height}" required></label>
+            <label>${esc(t('Color predeterminado'))}<input name="color" type="color" value="${saved.color}"></label>
+            <label>${esc(t('Tamaño de pincel predeterminado'))}<input class="campo" name="brushSize" type="number" min="1" max="120" value="${saved.brushSize}" required></label>
+            <label>${esc(t('Opacidad del pincel'))}<input class="campo" name="brushOpacity" type="number" min="1" max="100" value="${saved.brushOpacity}" required></label>
+            <label>${esc(t('Tipografía'))}<select class="campo" name="font">${['sans-serif', 'serif', 'monospace', 'cursive'].map(font => `<option value="${font}" ${saved.font === font ? 'selected' : ''}>${esc(t({ 'sans-serif': 'Sans serif', serif: 'Serif', monospace: 'Monoespaciada', cursive: 'Manuscrita' }[font]))}</option>`).join('')}</select></label>
+            <label>${esc(t('Zoom inicial'))}<input class="campo" name="zoom" type="number" min="25" max="200" step="5" value="${saved.zoom}" required></label>
+            <label>${esc(t('Fondo del lienzo'))}<select class="campo" name="background"><option value="checkerboard" ${saved.background === 'checkerboard' ? 'selected' : ''}>${esc(t('Cuadrícula de transparencia'))}</option><option value="plain" ${saved.background === 'plain' ? 'selected' : ''}>${esc(t('Fondo claro'))}</option><option value="dark" ${saved.background === 'dark' ? 'selected' : ''}>${esc(t('Fondo oscuro'))}</option></select></label>
+          </div></section>
+          <p class="graphics-settings-status" role="status" aria-live="polite" data-settings-status></p>
+          <div class="graphics-settings-actions"><button class="btn btn-primario" type="submit">${esc(t('Guardar ajustes'))}</button><button class="btn" type="button" data-reset-graphics-settings>${esc(t('Restablecer ajustes'))}</button></div>
+          <p class="graphics-engine-note">${esc(t('Los ajustes de Graphics se guardan en este dispositivo y no cambian los del IDE.'))}</p>
+        </form></main>`;
+      const form = el.querySelector('form'), status = el.querySelector('[data-settings-status]');
+      const guardar = async event => {
+        event.preventDefault();
+        const raw = Object.fromEntries(new FormData(form));
+        const settings = validarAjustesGraphics({
+          width: Number(raw.width), height: Number(raw.height), color: raw.color,
+          brushSize: Number(raw.brushSize), brushOpacity: Number(raw.brushOpacity), font: raw.font,
+          zoom: Number(raw.zoom), background: raw.background
+        });
+        const numericFields = ['width', 'height', 'brushSize', 'brushOpacity', 'zoom'];
+        if (numericFields.some(key => !Number.isInteger(Number(raw[key])) || settings[key] !== Number(raw[key]))) {
+          status.textContent = t('Revisa los valores: dimensiones 16–2048 px, pincel 1–120, opacidad 1–100 y zoom 25–200.');
+          status.classList.add('is-error'); return;
+        }
+        await datos.kvSet(SETTINGS_KEY, settings);
+        status.classList.remove('is-error'); status.textContent = t('Ajustes guardados.');
+      };
+      const reset = async () => {
+        await datos.kvSet(SETTINGS_KEY, { ...DEFAULT_SETTINGS });
+        await ajustes(el);
+      };
+      const menu = () => app.use('ui').menu({ titulo: 'NoduStudio Graphics', items: [
+        { ico: 'edit', txt: 'Abrir editor', ruta: 'graphics' },
+        { ico: 'wand', txt: 'Asistente IA de Graphics', fn: () => app.use('ia').abrirProducto('graphics') },
+        { ico: 'book', txt: 'Biblioteca visual', ruta: 'biblioteca' },
+        { ico: 'home', txt: 'Suite Launcher', ruta: 'launcher' }
+      ] });
+      form.addEventListener('submit', guardar);
+      form.addEventListener('click', event => { if (event.target.closest('[data-reset-graphics-settings]')) reset(); });
+      el.querySelector('[data-graphics-menu]').addEventListener('click', menu);
+      return () => form.removeEventListener('submit', guardar);
+    }
+
+    return { _graphics: graphics, _settings: ajustes };
   },
   routes: {
-    graphics: (el, ctx, app) => app.use('graphics')._graphics(el)
+    graphics: (el, ctx, app) => ctx.params?.[0] === 'settings'
+      ? app.use('graphics')._settings(el)
+      : app.use('graphics')._graphics(el, ctx)
   }
 };

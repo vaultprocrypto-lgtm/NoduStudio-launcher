@@ -1,6 +1,7 @@
 import { esc, VERSION, CAMBIOS_VERSION } from './main.js';
 import { TABLERO_VERSION } from './interfaz/ui.js';
 import { GRAPHICS_VERSION, GRAPHICS_CHANGES } from './graphics/metadata.js';
+import { AI_VERSION, AI_CHANGES } from './ia/metadata.js';
 
 export const LAUNCHER_VERSION = '1.0.2 Beta';
 
@@ -8,7 +9,8 @@ const LAUNCHER_CHANGES = {
   added: [
     'Catálogo de productos y acceso integrado al IDE.',
     'Notas de versión independientes para cada producto de la Suite.',
-    'NoduStudio Graphics integra edición de imágenes, diseño web y exportación de proyectos.',
+    'NoduStudio Graphics añade herramientas de edición por capas, ejemplos visuales y ajustes independientes.',
+    'NoduStudio AI está disponible en Alpha con BYOK, historial y catálogo de respuestas.',
     'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.'
   ],
   fixed: [
@@ -42,8 +44,12 @@ const PRODUCTS = [
   },
   {
     name: 'NoduStudio AI',
-    description: 'Datasets, modelos, entrenamiento, agentes y servicios de inteligencia artificial.',
-    icon: 'ai'
+    description: 'Espacio de inteligencia artificial para consultar modelos con tu propia clave API, con más herramientas en desarrollo.',
+    icon: 'ai',
+    available: true,
+    route: 'ia?scope=ai',
+    action: 'Abrir NoduStudio AI',
+    version: AI_VERSION
   },
   {
     name: 'NoduStudio Sound',
@@ -77,12 +83,13 @@ function card(product, t) {
   const body = `${icon}${state}<span class="suite-card-copy"><span class="suite-card-title-row"><span class="suite-card-title">${esc(product.name)}</span>${version}</span><span class="suite-card-description">${esc(t(product.description))}</span><span class="suite-card-action">${esc(t(product.available ? product.action || 'Abrir NoduStudio IDE' : 'Parte de la Suite'))}<span aria-hidden="true">↗</span></span></span>`;
 
   return product.available
-    ? `<a class="suite-card ${product.route === 'graphics' ? 'suite-card-graphics' : 'suite-card-ide'}" href="#/${esc(product.route || 'inicio')}" aria-label="${esc(t(product.action || 'Abrir NoduStudio IDE'))}">${body}</a>`
+    ? `<a class="suite-card ${product.route === 'graphics' ? 'suite-card-graphics' : product.icon === 'ai' ? 'suite-card-ai' : 'suite-card-ide'}" href="#/${esc(product.route || 'inicio')}" aria-label="${esc(t(product.action || 'Abrir NoduStudio IDE'))}">${body}</a>`
     : `<article class="suite-card suite-card-soon" aria-disabled="true">${body}</article>`;
 }
 
-function header(cuenta, user, t, onUpdates) {
+function header(cuenta, user, t, onUpdates, app) {
   const nombre = user?.nombre || user?.email?.split('@')[0] || t('Invitado');
+  const idiomas = app.use('idiomas'), temas = app.use('temas');
   const action = onUpdates
     ? `<a class="suite-header-link" href="#/novedades">${esc(t('Versiones y novedades'))}</a>`
     : `<a class="suite-header-link" href="#/launcher">${esc(t('Volver al Launcher'))}</a>`;
@@ -92,6 +99,10 @@ function header(cuenta, user, t, onUpdates) {
       <img src="assets/iconos/marca.png" alt="" width="40" height="40">
       <span>NoduStudio <b>Suite</b></span>
     </a>
+    <div class="suite-header-tools">
+      <label>${esc(t('Idioma'))}<select class="campo" data-suite-language aria-label="${esc(t('Idioma'))}">${idiomas.lista().map(([code, name]) => `<option value="${code}" ${code === idiomas.idioma() ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
+      <label>${esc(t('Tema'))}<select class="campo" data-suite-theme aria-label="${esc(t('Tema'))}">${temas.lista().map(([id, name]) => `<option value="${id}" ${id === temas.actual().pref ? 'selected' : ''}>${esc(t(name))}</option>`).join('')}</select></label>
+    </div>
     <div class="suite-account">${action}
       <button class="suite-notifications" type="button" data-suite-notifications aria-label="${esc(t('Notificaciones'))}" title="${esc(t('Notificaciones'))}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 13h4"/></svg>
@@ -124,6 +135,8 @@ function bindHeader(el, cuenta, app, t) {
   };
   updateCount(api?.contador() || 0);
   const off = app.bus?.on('notif:count', updateCount) || (() => {});
+  el.querySelector('[data-suite-language]')?.addEventListener('change', event => app.use('idiomas').cambiar(event.target.value));
+  el.querySelector('[data-suite-theme]')?.addEventListener('change', event => app.use('temas').aplicar(event.target.value));
   notifications?.addEventListener('click', async () => {
     if (!api) return;
     try {
@@ -152,7 +165,7 @@ function render(el, app) {
   const t = key => app.use('idiomas').T(key);
 
   el.innerHTML = `<main class="suite-launcher">
-    ${header(cuenta, user, t, true)}
+    ${header(cuenta, user, t, true, app)}
     <section class="suite-intro" aria-labelledby="suite-title">
       <p class="suite-kicker">NODUSTUDIO SUITE LAUNCHER <span class="suite-version">${esc(t('Versión'))} ${LAUNCHER_VERSION}</span></p>
       <h1 id="suite-title">${esc(t('Un ecosistema. Múltiples herramientas. Una experiencia conectada.'))}</h1>
@@ -223,6 +236,12 @@ function renderUpdates(el, app) {
       available: true,
       changes: GRAPHICS_CHANGES
     },
+    {
+      name: 'NoduStudio AI',
+      version: AI_VERSION,
+      available: true,
+      changes: AI_CHANGES
+    },
     ...PRODUCTS.filter(product => !product.available).map(product => ({
       name: product.name,
       version: null,
@@ -231,7 +250,7 @@ function renderUpdates(el, app) {
   ];
 
   el.innerHTML = `<main class="suite-launcher suite-updates-page">
-    ${header(cuenta, user, t, false)}
+    ${header(cuenta, user, t, false, app)}
     <section class="suite-updates-intro" aria-labelledby="updates-title">
       <p class="suite-kicker">NODUSTUDIO SUITE</p>
       <h1 id="updates-title">${esc(t('Versiones y novedades'))}</h1>

@@ -1,7 +1,7 @@
 /** Pruebas de la biblioteca: validez de los ejemplos incluidos, filtros, guardado en fragmentos/archivos y compartir en la comunidad. Uso: node herramientas/pruebas/biblioteca.mjs */
 globalThis.__NO_AUTOSTART = 1; const root = new URL('../../', import.meta.url).pathname;
 const { createApp } = await import(root + 'main.js'), { crearFalso } = await import(root + 'herramientas/firestore-falso.js');
-const datosMod = (await import(root + 'plataforma/datos.js')).default, Len = await import(root + 'editor/lenguajes.js'), R = await import(root + 'biblioteca/recursos.js'), MF = await import(root + 'comunidad/muro-foro.js'), { EJEMPLOS } = await import(root + 'biblioteca/datos/ejemplos.js');
+const datosMod = (await import(root + 'plataforma/datos.js')).default, Len = await import(root + 'editor/lenguajes.js'), R = await import(root + 'biblioteca/recursos.js'), MF = await import(root + 'comunidad/muro-foro.js'), { EJEMPLOS } = await import(root + 'biblioteca/datos/ejemplos.js'), { GRAPHICS_EXAMPLES, previewDocument } = await import(root + 'graphics/examples.js');
 let ok = 0; const T = (c, m) => { if (!c) { console.log('FALLA:', m); process.exitCode = 1; } else ok++; };
 T(new Set(EJEMPLOS.map(e => e.id)).size === EJEMPLOS.length && EJEMPLOS.length >= 16, 'ids únicos');
 T(EJEMPLOS.every(e => Len.LENGUAJES[e.lang] && R.CATS_LIB.includes(e.cat)), 'cada ejemplo tiene lenguaje y categoría conocidos');
@@ -19,7 +19,11 @@ T(MF.validarPost({ title: 'T', cat: 'Hack' }, 'library').datos.cat === 'Otro' &&
 const falso = crearFalso(), app = createApp(); app.render = () => {}; const toasts = []; app.toast = x => toasts.push(x); const dat = datosMod.init(app); dat._test.setFirebase(falso.F);
 let actual = null; const creados = []; const apis = { datos: dat, lenguajes: Len.default.init(app), cuenta: { usuario: () => actual }, archivos: { nuevo: async x => { creados.push(x); return { id: 7, ...x }; } } }; app.use = n => apis[n]; app.has = n => n in apis;
 apis.muroforo = MF.default.init(app); const rec = R.default.init(app); apis.recursos = rec;
-T(rec.ejemplos().length === EJEMPLOS.length && rec.extPara('py') === 'py' && rec.extPara('desconocido') === 'txt', 'API básica');
+T(rec.ejemplos().length === EJEMPLOS.length + 3 && rec.ejemplosVisuales().length === 3 &&
+  rec.ejemplosVisuales().every(item => item.kind === 'graphics' && item.preview.svg.startsWith('<svg') && item.preview.html && item.preview.css) &&
+  new Set(GRAPHICS_EXAMPLES.map(item => item.id)).size === 3 &&
+  GRAPHICS_EXAMPLES.every(example => previewDocument(example).includes("default-src 'none'") && previewDocument(example).includes("script-src 'none'")) &&
+  rec.extPara('py') === 'py' && rec.extPara('desconocido') === 'txt', 'API básica y biblioteca de ejemplos visuales importables');
 await rec.guardarFragmento(EJEMPLOS[0]); const fr = dat.setting('fragmentos', []); T(fr.length === 1 && fr[0].n === 'Debounce' && fr[0].l === 'js' && fr[0].t === EJEMPLOS[0].code && fr[0].p === 1 && /^u\d+$/.test(fr[0].id), 'guardar en fragmentos: mismo formato que usa Insertar');
 await rec.guardarArchivo(EJEMPLOS[8]); T(creados[0].nombre === 'centrar-con-grid.css' && creados[0].texto === EJEMPLOS[8].code, 'guardar como archivo: nombre y extensión');
 const ent = (uid, verified = true) => { falso.entrarComo({ uid, email: uid + '@x.com', nombre: uid, verified }); actual = { uid, email: uid + '@x.com', nombre: uid, verificado: verified }; };

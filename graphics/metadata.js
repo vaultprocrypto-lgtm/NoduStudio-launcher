@@ -1,10 +1,13 @@
-export const GRAPHICS_VERSION = '0.2.0 Alpha';
+export const GRAPHICS_VERSION = '0.3.0 Alpha';
 export const GRAPHICS_CHANGES = {
   added: [
-    'Editor de imágenes por capas con pincel, borrador, texto, recorte, cuentagotas, filtros y transformaciones.',
+    'Herramientas de selección y movimiento por píxeles, formas rellenas, opacidad de pincel, tipografía y modos de fusión por capa.',
+    'Filtros de brillo, contraste, saturación y tono, zoom del lienzo y ajustes de Graphics separados de los del IDE.',
     'Deshacer y rehacer acciones recientes, incluidos los atajos Ctrl/Cmd+Z y Ctrl/Cmd+Y.',
     'Importación de PNG, JPEG, WebP y proyectos gráficos ZIP; exportación de imágenes y espacios de trabajo ZIP.',
     'Editor web con HTML, CSS, vista previa aislada, Tailwind CSS opcional y ejemplos integrados.',
+    'Biblioteca visual con diseños importables de carteles, tarjetas de producto y portadas de videojuegos.',
+    'Asistente BYOK para Graphics con incorporación optativa del contexto del diseño.',
     'Guardado de recursos gráficos y páginas web dentro de proyectos del IDE mediante la API Graphics de NoduStudio Engine.',
     'Acceso al foro y a la biblioteca compartidos de NoduStudio Suite.'
   ],
@@ -13,6 +16,6 @@ export const GRAPHICS_CHANGES = {
     'La exportación SVG conserva cada capa como una imagen rasterizada; no se importan archivos PSD.'
   ],
   progress: [
-    'Ampliar herramientas, formatos y recursos de la biblioteca visual.'
+    'Añadir máscaras, más formatos y herramientas avanzadas de edición no destructiva.'
   ]
 };

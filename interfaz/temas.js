@@ -99,14 +99,16 @@ export default {
     if (typeof matchMedia !== 'undefined') matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => pref === 'auto' && pinta());
     pinta(); if (datos.setting('sin_mov')) document.body.classList.add('sin-mov');
 
-    function ajustes(el) {
+    function ajustes(el, ctx = {}) {
       const idi = app.has('idiomas') ? app.use('idiomas') : null, p = { bg: '#0b0d12', texto: '#e8ecf4', acento: '#6c8cff', ...pers };
+      let panelActivo = ctx.params?.[0] === 'ide' ? 'ide' : 'general';
       el.innerHTML = `<div class="aj"><h1>${esc(t('Ajustes'))}</h1>
-        <section><h2>${esc(t('Apariencia'))}</h2><div class="temas">${TEMAS.map(([id, n, c]) => `<label class="tema"><input type="radio" name="tema" value="${id}" ${id === pref ? 'checked' : ''} ${id === 'personalizado' && !puedePers() ? 'disabled' : ''}><span class="mu" style="background:${c}"></span>${esc(t(n))}</label>`).join('')}</div>
+        <nav class="settings-tabs" aria-label="${esc(t('Secciones de ajustes'))}"><button type="button" class="chip ${panelActivo === 'general' ? 'on' : ''}" data-settings-tab="general">${esc(t('General'))}</button><button type="button" class="chip ${panelActivo === 'ide' ? 'on' : ''}" data-settings-tab="ide">${esc(t('Ajustes del IDE'))}</button><button type="button" class="chip" data-settings-tab="graphics">${esc(t('Ajustes de Graphics'))}</button></nav>
+        <section data-settings-panel="general"><h2>${esc(t('Apariencia'))}</h2><div class="temas">${TEMAS.map(([id, n, c]) => `<label class="tema"><input type="radio" name="tema" value="${id}" ${id === pref ? 'checked' : ''} ${id === 'personalizado' && !puedePers() ? 'disabled' : ''}><span class="mu" style="background:${c}"></span>${esc(t(n))}</label>`).join('')}</div>
           <div class="pers" ${pref === 'personalizado' ? '' : 'hidden'}>${[['bg', 'Fondo'], ['texto', 'Texto'], ['acento', 'Acento']].map(([k, n]) => `<label>${esc(t(n))}<input type="color" data-c="${k}" value="${esc(p[k])}"></label>`).join('')}</div></section>
-        ${idi ? `<section><h2>${esc(t('Idioma'))}</h2><select id="idioma" aria-label="${esc(t('Idioma'))}">${idi.lista().map(([c, n]) => `<option value="${c}" ${c === idi.idioma() ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></section>` : ''}
-        ${app.has('movil') && app.use('movil').instalable() ? `<section><button class="btn btn-primario" data-inst>${esc(t('Instalar la app'))}</button></section>` : ''}
-        <section><h2>${esc(t('Editor'))}</h2><div class="fila-aj"><span>${esc(t('Minimapa'))}</span><input type="checkbox" id="mm" ${(datos.setting('minimapa') ?? (typeof innerWidth !== 'undefined' && innerWidth >= 900)) ? 'checked' : ''} style="width:22px;height:22px"></div>
+        ${idi ? `<section data-settings-panel="general"><h2>${esc(t('Idioma'))}</h2><select id="idioma" aria-label="${esc(t('Idioma'))}">${idi.lista().map(([c, n]) => `<option value="${c}" ${c === idi.idioma() ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></section>` : ''}
+        ${app.has('movil') && app.use('movil').instalable() ? `<section data-settings-panel="general"><button class="btn btn-primario" data-inst>${esc(t('Instalar la app'))}</button></section>` : ''}
+        <section data-settings-panel="ide"><h2>${esc(t('Editor'))}</h2><div class="fila-aj"><span>${esc(t('Minimapa'))}</span><input type="checkbox" id="mm" ${(datos.setting('minimapa') ?? (typeof innerWidth !== 'undefined' && innerWidth >= 900)) ? 'checked' : ''} style="width:22px;height:22px"></div>
           <div class="fila-aj"><span>${esc(t('Preguntar el lenguaje al abrir el IDE'))}</span><input type="checkbox" id="ask" ${datos.setting('preguntar_lenguaje') === false ? '' : 'checked'} style="width:22px;height:22px"></div>
           <label class="l">${esc(t('Internet en la vista previa'))}<select class="campo" id="red"><option value="seguro" ${datos.setting('preview_red') === 'abierto' ? '' : 'selected'}>${esc(t('Segura (sin conexiones a internet)'))}</option><option value="abierto" ${datos.setting('preview_red') === 'abierto' ? 'selected' : ''}>${esc(t('Abierta (permite conexiones https)'))}</option></select></label>
           <p class="mini">${esc(t('En modo seguro el proyecto no puede hacer peticiones, enviar formularios ni abrir ventanas; sí carga imágenes, estilos y librerías de CDN conocidas (cdnjs, jsDelivr, unpkg, jQuery, Google Fonts).'))}</p>
@@ -114,7 +116,7 @@ export default {
           <pre class="codigo muestra"><code><span class="k0">// ${esc(t('Comentarios'))}</span>\n<span class="k3">function</span> saludar(nombre) {\n  <span class="k3">return</span> <span class="k1">"Hola, "</span> + nombre + <span class="k2">42</span><span class="k4">;</span>\n}</code></pre>
           <p class="aviso-dev" id="aviso-cont" hidden>${esc(t('Algún color tiene poco contraste con el fondo y puede costar leerlo'))}</p><p class="mini" ${['dalt1', 'dalt2', 'aaa'].includes(pref) ? '' : 'hidden'}>${esc(t('Los temas de daltonismo y alto contraste usan colores pensados para verse bien; si los cambias, pierdes esa ayuda'))}</p>
           <button class="btn" data-a="reset-cod">${esc(t('Restablecer colores'))}</button></section>
-        <section><h2>${esc(t('Personalización'))}</h2>
+        <section data-settings-panel="general"><h2>${esc(t('Personalización'))}</h2>
           <label class="l">${esc(t('Fuente del código'))}<select class="campo" id="f-cod">${Object.entries(FUENTES).map(([k, [n]]) => `<option value="${k}" ${(ex.fuenteCodigo || 'sistema') === k ? 'selected' : ''}>${esc(t(n))}</option>`).join('')}</select></label>
           <label class="l">${esc(t('Fuente de la interfaz'))}<select class="campo" id="f-ui">${Object.entries(FUENTES_UI).map(([k, [n]]) => `<option value="${k}" ${(ex.fuenteUI || 'sistema') === k ? 'selected' : ''}>${esc(t(n))}</option>`).join('')}</select></label>
           <label class="l">${esc(t('Tamaño del texto del código'))}: <b id="tam-v">${limitaTam(ex.tamanoCodigo ?? 14)}</b> px<input type="range" id="tam" min="${TAM_MIN}" max="${TAM_MAX}" value="${limitaTam(ex.tamanoCodigo ?? 14)}"></label>
@@ -123,7 +125,13 @@ export default {
           <label class="l">${esc(t('Oscurecer el fondo'))}<input type="range" id="velo" min="0" max="90" value="${ex.velo ?? 55}"></label>
           <label class="l">${esc(t('Opacidad del editor'))}<input type="range" id="edop" min="50" max="100" value="${ex.editor ?? 88}"></label>
           <p class="mini">${esc(t('La imagen se guarda solo en este dispositivo y no se sube a ningún sitio'))}</p><button class="btn" data-a="reset-pers">${esc(t('Restablecer fuentes y fondo'))}</button></section>
-        <section><div class="fila-aj"><span>${esc(t('Reducir animaciones'))}</span><input type="checkbox" id="mov" ${datos.setting('sin_mov') ? 'checked' : ''} style="width:22px;height:22px"></div></section></div>`;
+        <section data-settings-panel="general"><div class="fila-aj"><span>${esc(t('Reducir animaciones'))}</span><input type="checkbox" id="mov" ${datos.setting('sin_mov') ? 'checked' : ''} style="width:22px;height:22px"></div></section></div>`;
+      const aplicarPanel = nombre => {
+        panelActivo = nombre;
+        el.querySelectorAll('[data-settings-panel]').forEach(section => { section.hidden = section.dataset.settingsPanel !== panelActivo; });
+        el.querySelectorAll('[data-settings-tab]').forEach(button => button.classList.toggle('on', button.dataset.settingsTab === panelActivo));
+      };
+      aplicarPanel(panelActivo);
       const avisoContraste = () => { const f = getComputedStyle(root).getPropertyValue('--panel'), pr = document.createElement('i'); pr.style.background = f; el.append(pr); const fondo = getComputedStyle(pr).backgroundColor; pr.remove(); el.querySelector('#aviso-cont').hidden = !CODIGO.some(([k]) => { const c = contraste(getComputedStyle(root).getPropertyValue('--' + k), fondo); return c !== null && c < 3; }); };
       const elegirImagen = () => {
         const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/png,image/jpeg,image/webp,image/gif'; i.style.display = 'none'; document.body.appendChild(i);
@@ -137,12 +145,18 @@ export default {
         if (x.name === 'tema') { await aplicar(x.value); el.querySelector('.pers').hidden = x.value !== 'personalizado'; }
         else if (x.id === 'idioma') idi.cambiar(x.value); else if (x.id === 'mov') reducirMovimiento(x.checked); else if (x.id === 'mm') datos.setSetting('minimapa', x.checked); else if (x.id === 'ask') datos.setSetting('preguntar_lenguaje', x.checked); else if (x.id === 'red') datos.setSetting('preview_red', x.value); else if (x.dataset.k) guardaCodigo(x); else if (x.id === 'f-cod') ponerExtra({ fuenteCodigo: x.value }); else if (x.id === 'f-ui') ponerExtra({ fuenteUI: x.value }); else if (x.id === 'tam') { el.querySelector('#tam-v').textContent = limitaTam(x.value); ponerExtra({ tamanoCodigo: x.value }); } else if (x.id === 'velo') ponerExtra({ velo: x.value }); else if (x.id === 'edop') ponerExtra({ editor: x.value }); else if (x.dataset.c) personalizar({ [x.dataset.c]: x.value });
       };
-      el.addEventListener('change', cambia); el.addEventListener('click', async e => { if (e.target.closest('[data-inst]')) app.use('movil').instalar(); else if (e.target.closest('[data-a=img]')) elegirImagen(); else if (e.target.closest('[data-a=img-x]')) { await ponerFondo(null); el.querySelector('#fondo-est').textContent = t('Sin imagen'); }
+      const click = async e => {
+        const tab = e.target.closest('[data-settings-tab]')?.dataset.settingsTab;
+        if (tab === 'graphics') { app.navigate('graphics/settings'); return; }
+        if (tab === 'general' || tab === 'ide') { aplicarPanel(tab); return; }
+        if (e.target.closest('[data-inst]')) app.use('movil').instalar(); else if (e.target.closest('[data-a=img]')) elegirImagen(); else if (e.target.closest('[data-a=img-x]')) { await ponerFondo(null); el.querySelector('#fondo-est').textContent = t('Sin imagen'); }
         else if (e.target.closest('[data-a=reset-pers]')) { await reiniciarExtra(); ajustes(el); }
-        else if (e.target.closest('[data-a=reset-cod]')) { await reiniciarResaltado(); el.querySelectorAll('[data-k]').forEach(i => (i.value = aHex(getComputedStyle(root).getPropertyValue('--' + i.dataset.k)) || '#888888')); avisoContraste(); } }); el.addEventListener('input', e => (e.target.dataset?.c || e.target.dataset?.k || ['tam', 'velo', 'edop'].includes(e.target.id)) && cambia(e)); avisoContraste();
-      return () => el.removeEventListener('change', cambia);
+        else if (e.target.closest('[data-a=reset-cod]')) { await reiniciarResaltado(); el.querySelectorAll('[data-k]').forEach(i => (i.value = aHex(getComputedStyle(root).getPropertyValue('--' + i.dataset.k)) || '#888888')); avisoContraste(); }
+      };
+      el.addEventListener('change', cambia); el.addEventListener('click', click); el.addEventListener('input', e => (e.target.dataset?.c || e.target.dataset?.k || ['tam', 'velo', 'edop'].includes(e.target.id)) && cambia(e)); avisoContraste();
+      return () => { el.removeEventListener('change', cambia); el.removeEventListener('click', click); };
     }
     return { lista: () => TEMAS, actual: () => ({ pref, real: root.dataset.tema }), aplicar, personalizar, reducirMovimiento, ponerResaltado, reiniciarResaltado, ponerExtra, ponerFondo, reiniciarExtra, extra: () => ({ ...ex }), resaltado: () => ({ ...cod }), _ajustes: ajustes };
   },
-  routes: { ajustes: (el, ctx, app) => app.use('temas')._ajustes(el) }
+  routes: { ajustes: (el, ctx, app) => app.use('temas')._ajustes(el, ctx) }
 };

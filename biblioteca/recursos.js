@@ -11,7 +11,13 @@
  */
 import { esc } from '../main.js';
 import { EJEMPLOS } from './datos/ejemplos.js';
-export const CATS_LIB = ['Utilidad', 'Plantilla', 'Script', 'Ejemplo', 'Estilo', 'Otro'];
+import { GRAPHICS_EXAMPLES, previewDocument } from '../graphics/examples.js';
+export const CATS_LIB = ['Utilidad', 'Plantilla', 'Script', 'Ejemplo', 'Estilo', 'Diseño', 'Otro'];
+export const EJEMPLOS_VISUALES = GRAPHICS_EXAMPLES.map(example => ({
+  id: `graphics:${example.id}`, title: example.title, desc: example.desc, lang: 'graphics', cat: 'Diseño',
+  tags: example.tags, code: example.id, kind: 'graphics', preview: example
+}));
+export const EJEMPLOS_BIBLIOTECA = [...EJEMPLOS, ...EJEMPLOS_VISUALES];
 /** Filtra por texto (título, descripción, etiquetas, categoría y código) y por lenguaje. */
 export const filtrar = (items, { q = '', lang = '' } = {}) => { const s = q.trim().toLowerCase(); return items.filter(i => (!lang || i.lang === lang) && (!s || [i.title, i.desc, i.tags, i.cat, i.code].some(x => String(x || '').toLowerCase().includes(s)))); };
 const corto = (s, n, lineas = 99) => { s = String(s || ''); const l = s.split('\n').slice(0, lineas).join('\n'); return l.length > n || l.length < s.length ? l.slice(0, n).trimEnd() + '…' : l; };
@@ -42,20 +48,20 @@ export default {
 
     function pantalla(el) {
       let tab = 'ej', q = '', lang = '', com = [], ultimo = null, hayMas = false, error = false, vivo = true, cargando = false;
-      const base = () => (tab === 'ej' ? EJEMPLOS : com), vista = () => filtrar(base(), { q, lang });
+      const base = () => (tab === 'ej' ? EJEMPLOS_BIBLIOTECA : com), vista = () => filtrar(base(), { q, lang });
       el.innerHTML = `<section class="soc rec-pant"><header class="soc-cab"><h1>${esc(t('Biblioteca'))}</h1><nav class="ins-tabs"><button class="chip on" data-tab="ej">${esc(t('Ejemplos'))}</button>${mf() ? `<button class="chip" data-tab="co">${esc(t('Comunidad'))}</button>` : ''}</nav>
         <div class="soc-bar"><input class="campo rec-q" type="search" placeholder="${esc(t('Buscar'))}" aria-label="${esc(t('Buscar'))}">${mf() ? `<button class="btn btn-primario rec-comp" data-a="compartir" hidden>${ico('plus')}${esc(t('Compartir'))}</button>` : ''}</div><div class="ins-tabs rec-langs"></div></header><div class="soc-lista rec-lista"></div><div class="rec-mas"></div></section>`;
       const $ = s => el.querySelector(s);
-      const card = i => `<article class="post rec" data-k="${esc(i.id)}"><header><div><b>${esc(i.title)}</b><small>${esc(L.nombre(i.lang))}${i.name ? ' · ' + esc(i.name) : ''}</small></div>${i.cat ? `<span class="chip on">${esc(t(i.cat))}</span>` : ''}</header>
-        ${i.desc ? `<p class="desc">${esc(corto(i.desc, 160))}</p>` : ''}<pre class="codigo"><code>${L.resaltar(corto(i.code, 420, 8), i.lang || 'txt')}</code></pre>${i.tags ? `<small class="tags">${esc(i.tags)}</small>` : ''}
-        <footer class="rec-acc"><button class="btn" data-a="copiar">${ico('copy')}${esc(t('Copiar'))}</button><button class="btn" data-a="frag">${ico('mark')}${esc(t('Guardar en mis fragmentos'))}</button><button class="btn" data-a="arch">${ico('file')}${esc(t('Guardar en mis archivos'))}</button>${tab === 'co' ? `<button class="ib" data-a="ver" aria-label="${esc(t('Comentarios'))}">${ico('chat')}<span>${Number(i.comments) || 0}</span></button>` : ''}</footer></article>`;
+      const card = i => `<article class="post rec ${i.kind === 'graphics' ? 'rec-visual' : ''}" data-k="${esc(i.id)}"><header><div><b>${esc(i.title)}</b><small>${esc(i.kind === 'graphics' ? t('Ejemplo visual de Graphics') : L.nombre(i.lang))}${i.name ? ' · ' + esc(i.name) : ''}</small></div>${i.cat ? `<span class="chip on">${esc(t(i.cat))}</span>` : ''}</header>
+        ${i.desc ? `<p class="desc">${esc(corto(i.desc, 160))}</p>` : ''}${i.kind === 'graphics' ? `<iframe class="rec-visual-preview" title="${esc(t('Vista previa de {nombre}').replace('{nombre}', i.title))}" sandbox="" loading="lazy" srcdoc="${esc(previewDocument(i.preview))}"></iframe>` : `<pre class="codigo"><code>${L.resaltar(corto(i.code, 420, 8), i.lang || 'txt')}</code></pre>`}${i.tags ? `<small class="tags">${esc(i.tags)}</small>` : ''}
+        <footer class="rec-acc">${i.kind === 'graphics' ? `<button class="btn btn-primario" data-a="graphics">${ico('edit')}${esc(t('Importar en Graphics'))}</button>` : `<button class="btn" data-a="copiar">${ico('copy')}${esc(t('Copiar'))}</button><button class="btn" data-a="frag">${ico('mark')}${esc(t('Guardar en mis fragmentos'))}</button><button class="btn" data-a="arch">${ico('file')}${esc(t('Guardar en mis archivos'))}</button>`}${tab === 'co' ? `<button class="ib" data-a="ver" aria-label="${esc(t('Comentarios'))}">${ico('chat')}<span>${Number(i.comments) || 0}</span></button>` : ''}</footer></article>`;
       const pintaLista = () => {
         const v = vista(); $('.rec-lista').innerHTML = error ? `<p class="vacio">${esc(t('No se pudo cargar'))}</p>` : v.map(card).join('') || `<p class="vacio">${esc(t(cargando ? 'Cargando…' : 'Sin resultados'))}</p>`;
         $('.rec-mas').innerHTML = tab === 'co' && hayMas ? `<button class="btn" data-a="mas">${esc(t('Cargar más'))}</button>` : '';
       };
       const pintaFiltros = () => {
         el.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); const c = $('.rec-comp'); if (c) c.hidden = tab !== 'co';
-        const ls = [...new Set(base().map(i => i.lang).filter(Boolean))]; $('.rec-langs').innerHTML = ls.length > 1 ? `<button class="chip ${lang ? '' : 'on'}" data-l="">${esc(t('Todos'))}</button>` + ls.map(l => `<button class="chip ${lang === l ? 'on' : ''}" data-l="${esc(l)}">${esc(L.nombre(l))}</button>`).join('') : '';
+        const ls = [...new Set(base().map(i => i.lang).filter(Boolean))]; $('.rec-langs').innerHTML = ls.length > 1 ? `<button class="chip ${lang ? '' : 'on'}" data-l="">${esc(t('Todos'))}</button>` + ls.map(l => `<button class="chip ${lang === l ? 'on' : ''}" data-l="${esc(l)}">${esc(l === 'graphics' ? t('Graphics') : L.nombre(l))}</button>`).join('') : '';
       };
       const cargaCom = async (mas = false) => {
         cargando = true; pintaLista();
@@ -68,6 +74,7 @@ export default {
         else if (d.l !== undefined) { lang = d.l; pintaFiltros(); pintaLista(); }
         else if (d.a === 'compartir') compartir(() => cargaCom());
         else if (d.a === 'mas') cargaCom(true);
+        else if (d.a === 'graphics' && item?.kind === 'graphics') app.navigate(`graphics/example/${encodeURIComponent(item.preview.id)}`);
         else if (d.a === 'copiar' && item) { try { await navigator.clipboard.writeText(item.code); app.toast(t('Código copiado')); } catch (x) { app.toast(t('Sin permiso')); } }
         else if (d.a === 'frag' && item) { await guardarFragmento(item); app.toast(t('Guardado en tus fragmentos')); }
         else if (d.a === 'arch' && item) { const f = await guardarArchivo(item); if (f) app.navigate('ide/' + f.id); }
@@ -77,7 +84,7 @@ export default {
       pintaFiltros(); pintaLista(); el.addEventListener('click', click); el.addEventListener('input', escribe);
       return () => { vivo = false; el.removeEventListener('click', click); el.removeEventListener('input', escribe); };
     }
-    return { ejemplos: () => EJEMPLOS, guardarFragmento, guardarArchivo, extPara, _biblioteca: pantalla };
+    return { ejemplos: () => EJEMPLOS_BIBLIOTECA, ejemplosVisuales: () => EJEMPLOS_VISUALES, guardarFragmento, guardarArchivo, extPara, _biblioteca: pantalla };
   },
   routes: { biblioteca: (el, ctx, app) => app.use('recursos')._biblioteca(el) }
 };

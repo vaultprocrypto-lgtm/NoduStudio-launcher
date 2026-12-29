@@ -5,7 +5,7 @@ Todas viven aquí para que no se pierdan. Se ejecutan desde la carpeta raíz del
 | `node herramientas/auditar.mjs` | solo Node | imports, módulos, dependencias, CSS, sw.js y traducciones |
 | `node herramientas/pruebas/base.mjs` | solo Node | módulos base: arranque, datos y sincronización, cuenta, idiomas, temas, lenguajes, archivos, papelera, versiones, móvil y ejecutar; estructura del Inicio, activación/cancelación de la preparación tras autenticar, transiciones y movimiento reducido, y traducciones de novedades y acceso en los siete idiomas |
 | `node herramientas/pruebas/social.mjs` | solo Node | muro, foro, likes, comentarios, notificaciones y las reglas de Firestore (con `herramientas/firestore-falso.js`) |
-| `node herramientas/pruebas/biblioteca.mjs` | solo Node | los 16 ejemplos (JS compila, JSON válido, límites de las reglas), filtros, guardar en fragmentos/archivos y compartir en la comunidad |
+| `node herramientas/pruebas/biblioteca.mjs` | solo Node | los 16 ejemplos de código (JS compila, JSON válido, límites de las reglas), los 3 ejemplos visuales importables, filtros, guardar en fragmentos/archivos y compartir en la comunidad |
 | `node herramientas/pruebas/moderacion.mjs` | solo Node | denuncias, borrar contenido, suspensiones y que las reglas los protegen |
 | `python3 herramientas/pruebas/moderacion.py` | Chromium + servidor | el panel de moderación de principio a fin (denunciar, suspender, eliminar, levantar) |
 | `node herramientas/pruebas/ejecucion.mjs` | solo Node | ejecución segura: política CSP, guardián de bucles, documento y mapa de líneas, y el código que corre dentro del iframe y del worker |
