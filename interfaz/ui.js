@@ -30,6 +30,7 @@ export const PENDIENTES = {
 };
 /** Elementos del menú del avatar ("Mis cosas") según el modo de acceso */
 export const itemsMisCosas = (modo, admin = false) => [
+  { ico: 'home', txt: 'Suite Launcher', ruta: 'launcher' },
   { ico: 'user', txt: 'Mi perfil', ruta: 'perfil' }, { ico: 'folder', txt: 'Mis proyectos', ruta: 'proyectos' },
   ...(modo === 'nube' ? [{ ico: 'file', txt: 'Mis publicaciones', ruta: 'publicaciones' }] : []),
   { ico: 'mark', txt: 'Mis fragmentos', ruta: 'guardados' }, { ico: 'trash', txt: 'Papelera', ruta: 'papelera' }, { ico: 'map', txt: 'Planificador', ruta: 'planificador' }, { ico: 'chat', txt: 'Enviar comentarios', ruta: 'comentarios' }, { ico: 'gear', txt: 'Ajustes', ruta: 'ajustes' },
@@ -131,7 +132,7 @@ export default {
     const badge = n => { const b = $('#c-n'); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? '99+' : n; };
     function pinta(ctx) {
       const m = cuenta()?.modo(), u = cuenta()?.usuario(), nombre = u?.nombre || u?.email || '';
-      document.body.classList.toggle('sin-nav', !m || ctx?.name === 'login');
+      document.body.classList.toggle('sin-nav', !m || ctx?.name === 'login' || ctx?.name === 'launcher');
       $('#n-ini').textContent = nombre ? nombre[0].toUpperCase() : m ? '·' : '?';
       const act = ctx?.name; nav.querySelectorAll('[data-r]').forEach(b => b.toggleAttribute('aria-current', b.dataset.r === act));
     }

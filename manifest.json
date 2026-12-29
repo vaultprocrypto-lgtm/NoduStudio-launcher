@@ -1,5 +1,5 @@
 {
-  "name": "NoduStudio",
+  "name": "NoduStudio Suite Launcher",
   "short_name": "NoduStudio",
   "start_url": "./index.html",
   "scope": "./",
@@ -32,5 +32,5 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Programa, comparte y aprende"
+  "description": "Centro de acceso y gestión del ecosistema NoduStudio Suite"
 }

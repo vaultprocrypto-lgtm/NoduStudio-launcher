@@ -12,7 +12,7 @@
  * Firebase solo se carga si el usuario ya tenía sesión o pulsa un botón de acceso (en modo invitado no se descarga nada).
  * Seguridad: todo texto se escapa con esc(). Datos locales nunca se borran al cerrar sesión o eliminar la cuenta.
  */
-import { esc, APP, VERSION, CAMBIOS_VERSION } from '../main.js';
+import { esc, APP } from '../main.js';
 
 const P = { // iconos (trazo)
   logo: 'M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0'
@@ -55,7 +55,7 @@ export default {
     const cancelarBienvenida = () => { clearTimeout(bienvenidaTimer); bienvenida = false; bienvenidaDesde = 0; };
     const iniciarBienvenida = () => {
       cancelarBienvenida(); bienvenida = true; bienvenidaDesde = Date.now();
-      bienvenidaTimer = setTimeout(() => { bienvenida = false; bienvenidaDesde = 0; ir('inicio'); }, DURACION_CARGA);
+      bienvenidaTimer = setTimeout(() => { bienvenida = false; bienvenidaDesde = 0; ir('launcher'); }, DURACION_CARGA);
       bienvenidaTimer?.unref?.();
     };
 
@@ -97,7 +97,7 @@ export default {
       } catch (e) { cancelarMarcaAcceso(); await datos.setSetting('sesion', !!user); aviso(e); return false; }
     }
     async function olvido(email) { try { const f = await nube(); await f.u.sendPasswordResetEmail(f.auth, email); app.toast(t('Si el correo existe, te hemos enviado un enlace')); } catch (e) { aviso(e); } }
-    async function invitado() { await datos.localOnly(true); await datos.setSetting('sesion', false); user = null; modo = 'invitado'; emitir(); ir('inicio'); }
+    async function invitado() { await datos.localOnly(true); await datos.setSetting('sesion', false); user = null; modo = 'invitado'; emitir(); ir('launcher'); }
     async function salir() {
       cancelarMarcaAcceso(); cancelarBienvenida();
       if (modo === 'invitado') { await datos.localOnly(false); modo = null; emitir(); return ir('login'); }
@@ -146,8 +146,7 @@ export default {
       let vista = 'inicio', tipo = 'entrar', correoGuardado = '';
       const escapar = k => esc(t(k));
       const escaparHtml = v => esc(v);
-      const showcase = `<aside class="auth-showcase"><div class="auth-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${escaparHtml(APP.nombre)}</span><span class="auth-version" aria-label="${esc(t('Versión actual'))}: ${esc(VERSION)}">${esc(VERSION)}</span></div><p class="auth-tagline">${escapar('Programa, comparte y aprende')}</p>
-        <details class="auth-changes"><summary><span>${escapar('Novedades de esta versión')}</span><b>${esc(VERSION)}</b></summary><ul>${CAMBIOS_VERSION.map(c => `<li>${esc(t(c))}</li>`).join('')}</ul></details>
+      const showcase = `<aside class="auth-showcase"><div class="auth-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${escaparHtml(APP.nombre)}</span></div><p class="auth-tagline">${escapar('Un ecosistema. Múltiples herramientas. Una experiencia conectada.')}</p><p class="auth-intro">${escapar('Centro de acceso y gestión del ecosistema NoduStudio Suite')}</p>
         <div class="auth-art" aria-hidden="true"><div class="auth-art-top"><span></span><span></span><span></span><i>main.js</i></div><div class="auth-code"><span class="auth-line">01</span><code><b>const</b> project = <em>"NoduStudio"</em>;</code><span class="auth-line">02</span><code><b>function</b> create() {</code><span class="auth-line">03</span><code>&nbsp;&nbsp;<b>return</b> true;</code><span class="auth-line">04</span><code>}</code></div></div></aside>`;
       const envoltura = html => `<section class="auth"><div class="auth-shell">${showcase}<div class="auth-panel">${html}</div></div></section>`;
       const contenido = () => vista === 'inicio'
@@ -200,10 +199,10 @@ export default {
         { comando: 'projects.prepare', texto: 'Preparando tus proyectos' },
         { comando: 'workspace.sync', texto: 'Sincronizando tu espacio' },
         { comando: 'environment.build', texto: 'Fabricando tu entorno' },
-        { comando: 'nodustudio.ready', texto: 'Todo listo, abriendo NoduStudio' }
+        { comando: 'nodustudio.ready', texto: 'Todo listo, abriendo NoduStudio Suite' }
       ];
       el.innerHTML = `<section class="auth-loading" aria-label="${esc(t('Preparando tu espacio'))}"><div class="auth-loading-card">
-        <div class="auth-loading-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${esc(APP.nombre)}</span><b>${esc(VERSION)}</b></div>
+        <div class="auth-loading-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${esc(APP.nombre)}</span></div>
         <p class="auth-loading-kicker">${esc(t('Accediendo a tu cuenta'))}</p><h1>${esc(t('Preparando tu espacio'))}</h1>
         <p class="auth-loading-status" id="auth-loading-status" aria-live="polite"></p>
         <div class="auth-progress" id="auth-progress" role="progressbar" aria-label="${esc(t('Preparando tu espacio'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="auth-progress-fill"></span></div>
@@ -265,10 +264,10 @@ export default {
     /* ---------- Arranque ---------- */
     app.guard = ctx => {
       if (bienvenida && ctx.name !== 'cargando') return 'cargando';
-      if (ctx.name === 'cargando' && !bienvenida) return modo ? 'inicio' : 'login';
+      if (ctx.name === 'cargando' && !bienvenida) return modo ? 'launcher' : 'login';
       if (esperando) return null;
       if (!modo && ctx.name !== 'login' && ctx.name !== 'legal') return 'login';
-      if (modo && ctx.name === 'login') return 'inicio';
+      if (modo && ctx.name === 'login') return 'launcher';
       return null;
     };
     if (await datos.localOnly()) { modo = 'invitado'; emitir(); }

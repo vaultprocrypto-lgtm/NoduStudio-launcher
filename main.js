@@ -11,7 +11,7 @@
  *   - El valor que devuelve init() es su API pública: otros la piden con app.use('datos').
  *   - Un módulo nunca importa a otro: se comunican por app.use() y por app.bus.
  *
- * Rutas: #/inicio  #/ide/ID  #/social  #/biblioteca  #/perfil   (parte tras / = params)
+ * Rutas: #/launcher  #/inicio  #/ide/ID  #/social  #/biblioteca  #/perfil
  * Seguridad: todo texto que venga de datos se escapa con esc() antes de usar innerHTML.
  */
 export const $ = (s, r = document) => r.querySelector(s);
@@ -20,6 +20,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 /** Módulos que SE CARGAN: [nombre, ruta]. Al crear un archivo nuevo, se mueve su línea de PROXIMOS a MODULES. */
 export const MODULES = [
   ['datos', './plataforma/datos.js'], ['cuenta', './cuenta/cuenta.js'], ['idiomas', './interfaz/idiomas.js'],
+  ['lanzador', './lanzador.js'],
   ['temas', './interfaz/temas.js'], ['ui', './interfaz/ui.js'], ['movil', './interfaz/movil.js'],
   ['lenguajes', './editor/lenguajes.js'], ['ejecutar', './ejecucion/ejecutar.js'], ['archivos', './proyectos/archivos.js'], ['insertar', './editor/insertar.js'], ['versiones', './proyectos/versiones.js'], ['ide', './editor/ide.js'], ['ia', './ia/asistente.js'],
   ['notificaciones', './plataforma/notificaciones.js'], ['muroforo', './comunidad/muro-foro.js'], ['recursos', './biblioteca/recursos.js'], ['legal', './cuenta/legal.js'],
@@ -61,7 +62,7 @@ export function order(defs) {
 /** '#/ide/abc?x=1' -> { name:'ide', params:['abc'], q:{x:'1'} } */
 export function parseHash(h) {
   const [p, q = ''] = String(h || '').replace(/^#\/?/, '').split('?');
-  const seg = p.split('/').filter(Boolean), name = seg.shift() || 'inicio';
+  const seg = p.split('/').filter(Boolean), name = seg.shift() || 'launcher';
   return { name, params: seg.map(decodeURIComponent), q: Object.fromEntries(new URLSearchParams(q)) };
 }
 
@@ -75,7 +76,7 @@ export const CAMBIOS_VERSION = [
   'La versión actual y las novedades se consultan desde el acceso.'
 ];
 /** Nombre de la aplicación: se cambia AQUÍ (y en index.html/manifest.json, que no pueden leer este archivo; una prueba comprueba que coincidan). */
-export const APP = { nombre: 'NoduStudio', lema: 'Programa, comparte y aprende' };
+export const APP = { nombre: 'NoduStudio Suite Launcher', lema: 'Centro de acceso y gestión del ecosistema NoduStudio Suite' };
 export function createApp() {
   const bus = createBus(), apis = new Map(), routes = new Map();
   let lastRoute = null, viewAnimation = null;

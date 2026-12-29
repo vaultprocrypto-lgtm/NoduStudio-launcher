@@ -28,7 +28,7 @@ for (const f of js) for (const m of readFileSync(f, 'utf8').matchAll(/setPropert
 for (const f of js) for (const m of readFileSync(f, 'utf8').matchAll(/'(--[\w-]+)'/g)) def.add(m[1]);
 for (const v of usadas) if (!def.has(v)) E(`styles.css: usa ${v} y no está definida`);
 const html = readFileSync(join(R, 'index.html'), 'utf8');
-for (const m of html.matchAll(/(?:href|src)="([^":#]+)"/g)) if (!existsSync(resolve(R, m[1]))) W(`index.html enlaza «${m[1]}», que no existe todavía`);
+for (const m of html.matchAll(/(?:href|src)="([^":#]+)"/g)) if (!existsSync(resolve(R, m[1].split('?')[0]))) W(`index.html enlaza «${m[1]}», que no existe todavía`);
 if (existsSync(join(R, 'sw.js'))) { const sw = readFileSync(join(R, 'sw.js'), 'utf8'); for (const [n, ruta] of act) if (!sw.includes(ruta.replace('./', ''))) E(`sw.js no precachea ${ruta}`); }
 else W('no hay sw.js (la app no funcionará sin conexión)');
 const idi = {}; for (const c of ['en', 'fr', 'de', 'zh', 'ja', 'it', 'pt']) { const p = join(R, `interfaz/i18n/${c}.js`); if (existsSync(p)) idi[c] = Object.keys((await import(p)).default).sort().join('|'); }

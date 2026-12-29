@@ -1,8 +1,10 @@
-# NoduStudio — cómo ejecutar y cómo está organizado
+# NoduStudio Suite Launcher — cómo ejecutar y cómo está organizado
 
-**Última versión pública: 1.1.5 Beta** (29 de diciembre de 2026). La aplicación publicada está en [NoduStudio Web](https://srshadowmaw.github.io/NoduStudio-web/); el repositorio de publicación contiene los archivos estáticos públicos y el código fuente completo se conserva en este proyecto.
+NoduStudio Suite Launcher integra el IDE completo dentro de una aplicación: acceso → tarjetas de productos → NoduStudio IDE. Graphics, Labs, AI, Sound y Engine se muestran como productos próximos. El IDE sigue siendo el entorno de trabajo con sus propias funciones y rutas; el menú del IDE permite volver al Launcher. El inicio de sesión Firebase existente se usa desde el acceso central.
 
-**Versión en preparación: 1.1.6 Beta.** Incorpora un planificador con hoja de ruta, changelog, timeline que también muestra los plazos existentes, documentación/notas locales y creador de presentaciones tipo pitch. Las notas exportan a Markdown y las presentaciones se imprimen desde el navegador para guardarlas como PDF. Los datos del planificador permanecen en el dispositivo y no se sincronizan con Firestore.
+La versión pública anterior del IDE permanece en [NoduStudio Web](https://srshadowmaw.github.io/NoduStudio-web/); esta fuente integra el IDE y el Launcher.
+
+**Versión del IDE: 1.1.6 Beta.** Incorpora un planificador con hoja de ruta, changelog, timeline que también muestra los plazos existentes, documentación/notas locales y creador de presentaciones tipo pitch. Las notas exportan a Markdown y las presentaciones se imprimen desde el navegador para guardarlas como PDF. Los datos del planificador permanecen en el dispositivo y no se sincronizan con Firestore.
 
 ### Novedades de 1.1.3 Beta
 - **Inicio renovado como panel de trabajo:** continuar con el archivo abierto más reciente, crear o importar proyectos y acceder a Mis proyectos. Se excluye `.nodustudio.json` de la lista de archivos recientes.
@@ -20,7 +22,7 @@ El asistente de IA permite conectar las API de OpenAI, Anthropic (Claude) y Goog
 ## 1. Ejecutar la app (IMPORTANTE)
 La app usa módulos de JavaScript (`import`). **Los navegadores no los cargan con doble clic (`file://`)**: la pantalla se queda en
 "Cargando…" o muestra "La app no ha arrancado". Hay que servirla por HTTP:
-- **Versión publicada:** https://srshadowmaw.github.io/NoduStudio-web/ (GitHub Pages).
+- **Versión publicada anterior del IDE:** https://srshadowmaw.github.io/NoduStudio-web/ (no incluye el Launcher).
 - **En local:** dentro de la carpeta ejecuta `python3 -m http.server 8000` (o `npx serve`) y abre http://localhost:8000
 - **Alojamiento alternativo:** Netlify también puede servir la app; despliega los archivos estáticos y configura Firebase para autorizar el dominio correspondiente.
 - **Dentro de otro editor con vista previa (srcdoc/iframe):** tampoco funciona: los archivos relativos no se encuentran.
@@ -30,8 +32,8 @@ La app usa módulos de JavaScript (`import`). **Los navegadores no los cargan co
 2. Desde la consola puedes inspeccionar la app: `__app.use('datos').status()`, `__app.use('idiomas').faltan()` (textos sin traducir), `__app.routes`.
 3. Antes de subir cambios: `node herramientas/auditar.mjs` revisa imports, módulos, dependencias, variables CSS, sw.js y traducciones.
 
-## 3. Estructura (22 módulos activos y la librería ZIP)
-- Raíz: `index.html` · `styles.css` · `main.js` (arranque, rutas, bus) · `sw.js` (sin conexión) · `manifest.json` · `_redirects` · `_headers`
+## 3. Estructura (23 módulos activos y la librería ZIP)
+- Raíz: `index.html` · `styles.css` · `main.js` (arranque, rutas, bus) · `lanzador.js` (Launcher y tarjetas) · `sw.js` (sin conexión) · `manifest.json` · `_redirects` · `_headers`
 - `plataforma/` datos (local + nube) · notificaciones (campanita) · zip (crear y leer ZIP, sin dependencias)
 - `cuenta/` cuenta (acceso y perfil) · legal (privacidad, términos, cookies, FAQ)
 - `ia/` asistente BYOK para APIs de OpenAI, Claude y Gemini; claves solo en memoria
@@ -59,7 +61,7 @@ La app usa módulos de JavaScript (`import`). **Los navegadores no los cargan co
 2. Firebase: activa Google y Correo/contraseña, añade tu dominio de Netlify, pega `servidor/firestore.rules` y crea los 2 índices (ver `servidor/LEEME.md`). Para ver el panel de Moderación, hazte administrador con `servidor/set-admin.js`.
 3. Iconos: `assets/iconos/` son provisionales; cámbialos por los tuyos (mismos nombres y tamaños).
 4. Ejecuta las pruebas: `node herramientas/auditar.mjs` y el resto de `herramientas/pruebas/LEEME.md`.
-5. Para publicar la versión oficial, actualiza el repositorio `NoduStudio-web` con los archivos estáticos de esta app y ejecuta **Actions → Deploy NoduStudio → Run workflow**. Después prueba el sitio publicado en móvil y escritorio; en iPhone, también instalada con Compartir → Añadir a pantalla de inicio.
+5. Para publicar el Launcher, despliega este repositorio con el workflow de GitHub Pages. Si Pages aún no está activado, selecciónalo en **Settings → Pages → GitHub Actions**. Configura el dominio de publicación en Firebase Authentication. Después prueba el sitio en móvil y escritorio; en iPhone, también instalado con Compartir → Añadir a pantalla de inicio.
 
 ## 7. Importar, exportar y carpetas
 - Los nombres de archivo pueden llevar carpetas (`css/estilos.css`); la vista previa respeta los enlaces relativos.
@@ -72,7 +74,7 @@ La app usa módulos de JavaScript (`import`). **Los navegadores no los cargan co
 - **Colores del código:** en Ajustes > Editor eliges el color de palabras clave, textos, números, comentarios y signos (se aplican por encima del tema), con vista previa. Avisa si algún color tiene poco contraste con el fondo (< 3:1). Con los temas de daltonismo y alto contraste, cambiarlos hace perder esa ayuda y la pantalla lo recuerda.
 
 ## 9. Temas, nombre y personalización
-- **Nombre de la app:** `APP` en `main.js` (NoduStudio). `index.html` y `manifest.json` no pueden leer ese archivo, así que hay que cambiarlos a mano también; la prueba `iconos.mjs` avisa si dejan de coincidir. Para cambiar el nombre bajo el icono hay que volver a añadir la app a la pantalla de inicio.
+- **Nombre de la app:** `APP` en `main.js` (NoduStudio Suite Launcher). `index.html` y `manifest.json` no pueden leer ese archivo, así que hay que cambiarlos a mano también; la prueba `iconos.mjs` avisa si dejan de coincidir. Para cambiar el nombre bajo el icono hay que volver a añadir la app a la pantalla de inicio.
 - **Temas de serie:** Automático, Oscuro, Claro, **Consola** (verde fosforito sobre negro y letra de terminal en toda la interfaz), **Dracula** (paleta oficial), Lectura, dos de daltonismo, Alto contraste y **Personalizado** (fondo, texto y acento a tu gusto).
 - **Personalización** (Ajustes, sobre cualquier tema): fuente del código (5) y de la interfaz (3), todas del sistema (no se descargan); **tamaño del texto del código** (12–24 px, para todos por accesibilidad); **imagen de fondo** propia con velo y editor translúcido para que se lea (se reduce a 1600 px y se guarda solo en el dispositivo; no se sube a ningún sitio); y los colores del resaltado.
 - **Premium más adelante:** fuentes, imagen, colores y tema Personalizado ya pasan por `puedePers()` en `interfaz/temas.js`; mientras no exista el módulo de planes, son para todos.
@@ -152,5 +154,5 @@ Detalle técnico en la cabecera de `ejecucion/sandbox.js`. Resumen:
 - **Notas de versión:** actualiza `TABLERO_VERSION` en `interfaz/ui.js` con cambios verificables, correcciones, limitaciones conocidas y trabajo en curso. No presentes una prueba pendiente como una incidencia confirmada.
 - **Documentación:** actualiza este archivo y el README del repositorio de publicación en cada entrega, incluyendo versión, cambios para usuarios, cómo probar y cómo desplegar. Mantén las notas técnicas históricas separadas de las instrucciones vigentes.
 - **Comprobaciones mínimas:** `node herramientas/auditar.mjs` y las pruebas relacionadas de `herramientas/pruebas/`; consulta `herramientas/pruebas/LEEME.md` para el inventario completo.
-- **Despliegue oficial:** `NoduStudio-web` es el repositorio público de archivos estáticos; el código fuente completo permanece en este repositorio privado. Sincroniza los archivos de aplicación necesarios, revisa el cambio, publícalo en `main` y ejecuta el workflow `Deploy NoduStudio`.
+- **Despliegue del Launcher:** publica el contenido completo de este repositorio desde `main` mediante el workflow `Deploy NoduStudio to GitHub Pages`. El código del IDE y el Launcher se sirven desde la misma aplicación.
 - **ZIP completo:** incluye el contenido del proyecto con una carpeta raíz que indique la versión y excluye `.git/`. Antes de compartirlo, valida la integridad del ZIP y confirma que contiene todos los archivos del proyecto.

@@ -12,6 +12,6 @@ const html = fs.readFileSync(root + 'index.html', 'utf8'); T([...html.matchAll(/
 const sw = fs.readFileSync(root + 'sw.js', 'utf8'); T(sw.includes('assets/iconos/marca.png') && fs.existsSync(root + 'assets/iconos/marca.png') && png('assets/iconos/marca.png').tipoColor === 6, 'la marca del acceso está en la caché sin conexión y es transparente');
 T(man.theme_color === man.background_color && /^#[0-9a-f]{6}$/i.test(man.theme_color) && man.display === 'standalone' && man.start_url && man.name && man.short_name.length <= 12, 'manifiesto: colores, modo standalone, nombre y nombre corto (≤ 12)');
 globalThis.__NO_AUTOSTART = 1; const { APP } = await import(root + 'main.js');
-T(man.name === APP.nombre && man.short_name === APP.nombre && html.includes(`<title>${APP.nombre}</title>`) && html.includes(`apple-mobile-web-app-title" content="${APP.nombre}"`) && man.description === APP.lema, 'el nombre y el lema coinciden en main.js, manifest.json e index.html');
+T(man.name === APP.nombre && man.short_name.length <= 12 && html.includes(`<title>${APP.nombre}</title>`) && html.includes(`apple-mobile-web-app-title" content="${APP.nombre}"`) && man.description === APP.lema, 'el nombre y el lema coinciden en main.js, manifest.json e index.html');
 T(!/IDE Social Click/.test(JSON.stringify(man) + html + sw), 'ya no queda el nombre antiguo en el manifiesto, la página ni el service worker');
 console.log('iconos.mjs:', ok, 'comprobaciones OK');
