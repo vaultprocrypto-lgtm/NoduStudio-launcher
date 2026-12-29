@@ -24,7 +24,8 @@ export const MODULES = [
   ['temas', './interfaz/temas.js'], ['ui', './interfaz/ui.js'], ['movil', './interfaz/movil.js'],
   ['lenguajes', './editor/lenguajes.js'], ['ejecutar', './ejecucion/ejecutar.js'], ['archivos', './proyectos/archivos.js'], ['insertar', './editor/insertar.js'], ['versiones', './proyectos/versiones.js'], ['ide', './editor/ide.js'], ['ia', './ia/asistente.js'],
   ['notificaciones', './plataforma/notificaciones.js'], ['muroforo', './comunidad/muro-foro.js'], ['recursos', './biblioteca/recursos.js'], ['legal', './cuenta/legal.js'],
-  ['moderacion', './negocio/admin-moderacion.js'], ['comentarios', './ayuda/comentarios.js'], ['plazos', './proyectos/plazos.js'], ['planificador', './proyectos/planificador.js'], ['creador', './proyectos/creador.js']
+  ['moderacion', './negocio/admin-moderacion.js'], ['comentarios', './ayuda/comentarios.js'], ['plazos', './proyectos/plazos.js'], ['planificador', './proyectos/planificador.js'], ['creador', './proyectos/creador.js'],
+  ['engine', './engine/engine.js'], ['graphics', './graphics/graphics.js']
 ];
 /** Módulos planificados que todavía NO existen (no se cargan, así no hay errores 404 en la consola). */
 export const PROXIMOS = [

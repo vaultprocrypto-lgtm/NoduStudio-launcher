@@ -1,12 +1,14 @@
 # NoduStudio Suite Launcher — cómo ejecutar y cómo está organizado
 
-NoduStudio Suite Launcher integra el IDE completo dentro de una aplicación: acceso → tarjetas de productos → NoduStudio IDE. Graphics, Labs, AI, Sound y Engine se muestran como productos próximos. El IDE sigue siendo el entorno de trabajo con sus propias funciones y rutas; el menú del IDE permite volver al Launcher. El inicio de sesión Firebase existente se usa desde el acceso central.
+NoduStudio Suite Launcher integra el IDE completo dentro de una aplicación: acceso → tarjetas de productos → NoduStudio IDE y NoduStudio Graphics. El IDE mantiene sus propias funciones y rutas; Graphics ofrece un editor visual por capas y un espacio de diseño web. Ambos se conectan a los proyectos mediante NoduStudio Engine, que mantiene APIs separadas por producto. El Launcher centraliza además las notificaciones; el foro y la biblioteca se comparten entre productos. Labs, AI y Sound siguen como próximos productos. El inicio de sesión Firebase existente se usa desde el acceso central.
 
 La versión pública anterior del IDE permanece en [NoduStudio Web](https://srshadowmaw.github.io/NoduStudio-web/); esta fuente integra el IDE y el Launcher.
 
-**Versión del Launcher: 1.0.0 Beta.** El Launcher tiene versionado independiente del IDE. Abre **Versiones y novedades** desde su cabecera para consultar los cambios, correcciones, incidencias conocidas y trabajo en curso de cada producto. Los productos que aún están en preparación no muestran una versión ni notas inventadas.
+**Versión del Launcher: 1.0.2 Beta.** El Launcher tiene versionado independiente del IDE y reúne las notificaciones del servicio Social y de los módulos que publiquen avisos. Abre **Versiones y novedades** desde su cabecera para consultar los cambios, correcciones, incidencias conocidas y trabajo en curso de cada producto. Los productos que aún están en preparación no muestran una versión ni notas inventadas.
 
 **Versión del IDE: 1.1.6 Beta.** Incorpora un planificador con hoja de ruta, changelog, timeline que también muestra los plazos existentes, documentación/notas locales y creador de presentaciones tipo pitch. Las notas exportan a Markdown y las presentaciones se imprimen desde el navegador para guardarlas como PDF. Los datos del planificador permanecen en el dispositivo y no se sincronizan con Firestore.
+
+**Versión de Graphics: 0.2.0 Alpha.** Incluye capas, dibujo, texto, recorte, filtros, transformaciones, deshacer/rehacer, importación de imágenes, exportación PNG/SVG y proyectos ZIP. El editor web tiene ejemplos HTML/CSS, vista previa aislada y Tailwind CSS opcional desde CDN. Las creaciones se guardan en proyectos del IDE mediante `engine/apis/graphics.js`. La exportación SVG rasteriza cada capa y no se importan archivos PSD. `Ctrl/Cmd+Z` deshace y `Ctrl/Cmd+Y` rehace las acciones recientes.
 
 ### Novedades de 1.1.3 Beta
 - **Inicio renovado como panel de trabajo:** continuar con el archivo abierto más reciente, crear o importar proyectos y acceder a Mis proyectos. Se excluye `.nodustudio.json` de la lista de archivos recientes.
@@ -34,17 +36,25 @@ La app usa módulos de JavaScript (`import`). **Los navegadores no los cargan co
 2. Desde la consola puedes inspeccionar la app: `__app.use('datos').status()`, `__app.use('idiomas').faltan()` (textos sin traducir), `__app.routes`.
 3. Antes de subir cambios: `node herramientas/auditar.mjs` revisa imports, módulos, dependencias, variables CSS, sw.js y traducciones.
 
-## 3. Estructura (23 módulos activos y la librería ZIP)
+## 3. Estructura (25 módulos activos y la librería ZIP)
 - Raíz: `index.html` · `styles.css` · `main.js` (arranque, rutas, bus) · `lanzador.js` (Launcher y tarjetas) · `sw.js` (sin conexión) · `manifest.json` · `_redirects` · `_headers`
-- `plataforma/` datos (local + nube) · notificaciones (campanita) · zip (crear y leer ZIP, sin dependencias)
+- `plataforma/` datos (local + nube) · notificaciones (panel global y avisos de módulos) · zip (crear y leer ZIP, sin dependencias)
 - `cuenta/` cuenta (acceso y perfil) · legal (privacidad, términos, cookies, FAQ)
 - `ia/` asistente BYOK para APIs de OpenAI, Claude y Gemini; claves solo en memoria
 - `interfaz/` ui (navegación, menús, diálogos) · temas · idiomas (+ `i18n/` 7 idiomas) · movil
-- `editor/` ide · lenguajes · insertar · minimapa (librería)     `ejecucion/` ejecutar     `proyectos/` archivos · versiones · plazos · planificador local
+- `editor/` ide · lenguajes · insertar · minimapa (librería)     `graphics/` editor visual y web     `engine/` registro de APIs separadas por producto (`apis/graphics.js`)
+- `ejecucion/` ejecutar     `proyectos/` archivos · versiones · plazos · planificador local
 - `comunidad/` muro-foro     `biblioteca/` recursos (+ `datos/ejemplos.js`)     `negocio/` admin-moderacion (panel de administradores)     `ayuda/` comentarios (comentarios y reportes de problemas)
 - `servidor/` reglas e índices de Firestore (se publican en Firebase, no en Netlify)
 - `herramientas/` auditar.mjs · firestore-falso.js · pruebas/ (ver su LEEME)
 - `MODULES` en `main.js` = lo que se carga. `PROXIMOS` = planificado (fase 2: equipo, publicar, chat, marketplace, IA, pagos…).
+
+### Graphics, Engine y notificaciones
+- En Graphics, la vista **Diseño gráfico** edita imágenes en capas; **Diseño web** ofrece HTML/CSS en vivo. Tailwind se carga desde CDN solo si se activa y requiere conexión. La vista previa usa un `iframe sandbox` sin acceso al origen de la app.
+- **Exportar proyecto ZIP** empaqueta las capas PNG y el espacio web; **Importar archivo ZIP** restaura ese formato con límites de tamaño y validación de rutas e imágenes. PNG/SVG siguen disponibles como exportaciones planas.
+- Los recursos SVG y las páginas web se guardan en el proyecto activo. `engine/engine.js` registra `graphics` de forma independiente; los futuros productos pueden añadir APIs sin mezclar su lógica con Graphics.
+- Un módulo puede publicar una notificación local compartida mediante `app.bus.emit('notif:publish', { modulo, texto, ruta })`; el Launcher agrega esos avisos y las notificaciones existentes de Social.
+- El foro y la biblioteca de ejemplos son los módulos compartidos `muroforo` y `recursos`, enlazados desde Graphics; no se duplican ni crean comunidades separadas por producto.
 
 ## 4. Añadir un módulo
 1. Crear el archivo con `export default { name, deps, init(app){ return api }, routes:{ ruta(el,ctx,app){} } }`.

@@ -1,12 +1,15 @@
 import { esc, VERSION, CAMBIOS_VERSION } from './main.js';
 import { TABLERO_VERSION } from './interfaz/ui.js';
+import { GRAPHICS_VERSION, GRAPHICS_CHANGES } from './graphics/metadata.js';
 
-export const LAUNCHER_VERSION = '1.0.0 Beta';
+export const LAUNCHER_VERSION = '1.0.2 Beta';
 
 const LAUNCHER_CHANGES = {
   added: [
     'Catálogo de productos y acceso integrado al IDE.',
-    'Notas de versión independientes para cada producto de la Suite.'
+    'Notas de versión independientes para cada producto de la Suite.',
+    'NoduStudio Graphics integra edición de imágenes, diseño web y exportación de proyectos.',
+    'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.'
   ],
   fixed: [
     'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.'
@@ -26,7 +29,11 @@ const PRODUCTS = [
   {
     name: 'NoduStudio Graphics',
     description: 'Herramientas de creación y edición gráfica, imágenes, vídeo, logotipos, Canvas, CSS y recursos para juegos y aplicaciones.',
-    icon: 'graphics'
+    icon: 'graphics',
+    available: true,
+    route: 'graphics',
+    action: 'Abrir NoduStudio Graphics',
+    version: GRAPHICS_VERSION
   },
   {
     name: 'NoduStudio Labs',
@@ -67,10 +74,10 @@ function card(product, t) {
   const version = product.version
     ? `<span class="suite-card-version">${esc(t('Versión'))} ${esc(product.version)}</span>`
     : '';
-  const body = `${icon}${state}<span class="suite-card-copy"><span class="suite-card-title-row"><span class="suite-card-title">${esc(product.name)}</span>${version}</span><span class="suite-card-description">${esc(t(product.description))}</span><span class="suite-card-action">${esc(t(product.available ? 'Abrir NoduStudio IDE' : 'Parte de la Suite'))}<span aria-hidden="true">↗</span></span></span>`;
+  const body = `${icon}${state}<span class="suite-card-copy"><span class="suite-card-title-row"><span class="suite-card-title">${esc(product.name)}</span>${version}</span><span class="suite-card-description">${esc(t(product.description))}</span><span class="suite-card-action">${esc(t(product.available ? product.action || 'Abrir NoduStudio IDE' : 'Parte de la Suite'))}<span aria-hidden="true">↗</span></span></span>`;
 
   return product.available
-    ? `<a class="suite-card suite-card-ide" href="#/inicio" aria-label="${esc(t('Abrir NoduStudio IDE'))}">${body}</a>`
+    ? `<a class="suite-card ${product.route === 'graphics' ? 'suite-card-graphics' : 'suite-card-ide'}" href="#/${esc(product.route || 'inicio')}" aria-label="${esc(t(product.action || 'Abrir NoduStudio IDE'))}">${body}</a>`
     : `<article class="suite-card suite-card-soon" aria-disabled="true">${body}</article>`;
 }
 
@@ -86,15 +93,19 @@ function header(cuenta, user, t, onUpdates) {
       <span>NoduStudio <b>Suite</b></span>
     </a>
     <div class="suite-account">${action}
+      <button class="suite-notifications" type="button" data-suite-notifications aria-label="${esc(t('Notificaciones'))}" title="${esc(t('Notificaciones'))}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 13h4"/></svg>
+        <span class="suite-notification-count" data-suite-notification-count hidden></span>
+      </button>
       <span class="suite-account-name">${esc(t('Hola'))}, ${esc(nombre)}</span>
       <button class="suite-signout" type="button" data-suite-signout>${esc(t('Cerrar sesión'))}</button>
     </div>
   </header>`;
 }
 
-function bindSignout(el, cuenta, app, t) {
+function bindHeader(el, cuenta, app, t) {
   const signout = el.querySelector('[data-suite-signout]');
-  signout.addEventListener('click', () => {
+  signout?.addEventListener('click', () => {
     signout.disabled = true;
     cuenta.salir().catch(error => {
       console.error('[launcher] no se pudo cerrar sesión', error);
@@ -102,6 +113,37 @@ function bindSignout(el, cuenta, app, t) {
       signout.disabled = false;
     });
   });
+  const notifications = el.querySelector('[data-suite-notifications]');
+  const badge = el.querySelector('[data-suite-notification-count]');
+  const api = app.has?.('notificaciones') ? app.use('notificaciones') : null;
+  const updateCount = count => {
+    if (!badge) return;
+    badge.hidden = count < 1;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    notifications?.setAttribute?.('aria-label', `${t('Notificaciones')}${count ? ` (${count})` : ''}`);
+  };
+  updateCount(api?.contador() || 0);
+  const off = app.bus?.on('notif:count', updateCount) || (() => {});
+  notifications?.addEventListener('click', async () => {
+    if (!api) return;
+    try {
+      const items = await api.lista();
+      const html = items.length
+        ? `<div class="suite-notification-list">${items.map(item => `<button class="suite-notification-item ${item.leida ? '' : 'is-unread'}" type="button" data-notification-route="${esc(item.ruta)}"><b>${esc(item.modulo || 'Social')}</b><span>${esc(item.texto)}</span><small>${esc(new Date(item.ts).toLocaleString())}</small></button>`).join('')}</div>`
+        : `<p class="suite-notification-empty">${esc(t('Todo al día'))}</p>`;
+      const sheet = app.use('ui').hoja({ titulo: t('Notificaciones'), html });
+      sheet.el.querySelectorAll('[data-notification-route]').forEach(button => button.addEventListener('click', () => {
+        const route = button.dataset.notificationRoute;
+        sheet.cerrar();
+        app.navigate(route);
+      }));
+      await api.marcarLeidas();
+    } catch (error) {
+      console.error('[launcher] no se pudieron cargar las notificaciones', error);
+      app.toast(t('No se pudieron cargar las notificaciones'));
+    }
+  });
+  return off;
 }
 
 function render(el, app) {
@@ -126,7 +168,7 @@ function render(el, app) {
     <footer class="suite-footer"><span>NoduStudio Suite</span><span>${esc(t('Crea, desarrolla, diseña, experimenta y despliega desde un mismo entorno.'))}</span></footer>
   </main>`;
 
-  bindSignout(el, cuenta, app, t);
+  return bindHeader(el, cuenta, app, t);
 }
 
 function releaseGroup(title, changes, t) {
@@ -175,6 +217,12 @@ function renderUpdates(el, app) {
         progress: TABLERO_VERSION.enCurso
       }
     },
+    {
+      name: 'NoduStudio Graphics',
+      version: GRAPHICS_VERSION,
+      available: true,
+      changes: GRAPHICS_CHANGES
+    },
     ...PRODUCTS.filter(product => !product.available).map(product => ({
       name: product.name,
       version: null,
@@ -195,7 +243,7 @@ function renderUpdates(el, app) {
     <footer class="suite-footer"><span>NoduStudio Suite</span><span>${esc(t('Cada producto conserva su propio ciclo de publicación.'))}</span></footer>
   </main>`;
 
-  bindSignout(el, cuenta, app, t);
+  return bindHeader(el, cuenta, app, t);
 }
 
 export default {

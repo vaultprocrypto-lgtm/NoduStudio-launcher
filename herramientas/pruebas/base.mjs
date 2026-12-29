@@ -5,7 +5,7 @@ globalThis.document = { body: { classList: { toggle: (c, v) => ((v === undefined
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: k => delete store[k] }; let claro = false; globalThis.matchMedia = () => ({ matches: claro, addEventListener() {} }); globalThis.location = { hash: '', reload: () => reloads++ };
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'es-CO', onLine: true }, configurable: true });
 const M = await import(root + 'main.js'), { crearFalso } = await import(root + 'herramientas/firestore-falso.js'), I = (p) => import(root + p);
-const datosMod = (await I('plataforma/datos.js')).default, cuentaMod = (await I('cuenta/cuenta.js')).default, lanzadorMod = (await I('lanzador.js')).default, idiMod = await I('interfaz/idiomas.js'), temMod = await I('interfaz/temas.js'), Len = await I('editor/lenguajes.js'), Arc = await I('proyectos/archivos.js'), Ver = await I('proyectos/versiones.js'), Mov = await I('interfaz/movil.js'), Eje = await I('ejecucion/ejecutar.js'), Ui = await I('interfaz/ui.js');
+const datosMod = (await I('plataforma/datos.js')).default, cuentaMod = (await I('cuenta/cuenta.js')).default, lanzadorMod = (await I('lanzador.js')).default, idiMod = await I('interfaz/idiomas.js'), temMod = await I('interfaz/temas.js'), Len = await I('editor/lenguajes.js'), Arc = await I('proyectos/archivos.js'), Ver = await I('proyectos/versiones.js'), Mov = await I('interfaz/movil.js'), Eje = await I('ejecucion/ejecutar.js'), Ui = await I('interfaz/ui.js'), Graphics = await I('graphics/graphics.js'), graphicsApi = await I('engine/apis/graphics.js'), Engine = await I('engine/engine.js'), notificacionesMod = (await I('plataforma/notificaciones.js')).default;
 let ok = 0; const T = (c, m) => { if (!c) { console.log('FALLA:', m); process.exitCode = 1; } else ok++; }; const espera = ms => new Promise(r => setTimeout(r, ms));
 // ---- main.js
 T(JSON.stringify(M.parseHash('#/ide/a%20b?x=1')) === '{"name":"ide","params":["a b"],"q":{"x":"1"}}' && M.parseHash('').name === 'launcher', 'rutas: parseHash abre el launcher por defecto');
@@ -29,16 +29,70 @@ const arbol = Arc.arbolDeArchivos([{ id: 1, name: 'src/app.js' }, { id: 2, name:
 T(arbol.folders[0].path === 'src' && arbol.folders[0].folders[0].path === 'src/lib' && arbol.folders[0].folders[0].files[0].id === 2 && arbol.files[0].id === 3, 'archivos: árbol ordenado a partir de rutas');
 const home = Ui.homeHTML('<Ana>', k => k);
 T(home.includes('&lt;Ana&gt;') && home.includes('data-home="nuevo"') && home.includes('data-home="importar"') && home.includes('href="#/ia"') && home.includes('id="cont"') && home.indexOf('id="cont"') < home.indexOf('<details class="release-board"') && home.includes('Incidencias conocidas') && home.includes('Novedades y seguimiento'), 'inicio: acciones principales, acceso al asistente, proyecto reciente antes del tablero plegable y textos escapados');
-const botonSalirSuite = { addEventListener(_evento, fn) { this.click = fn; } }, launcherRoot = { innerHTML: '', querySelector: () => botonSalirSuite };
+const controlesLauncher = new Map(), crearControl = () => ({ addEventListener(evento, fn) { this[`on${evento}`] = fn; }, setAttribute(k, v) { this[k] = v; } });
+controlesLauncher.set('[data-suite-signout]', crearControl()); controlesLauncher.set('[data-suite-notifications]', crearControl()); controlesLauncher.set('[data-suite-notification-count]', {});
+const botonSalirSuite = controlesLauncher.get('[data-suite-signout]'), launcherRoot = { innerHTML: '', querySelector: selector => controlesLauncher.get(selector) };
 let salidasSuite = 0;
 lanzadorMod.routes.launcher(launcherRoot, {}, { use: n => n === 'cuenta' ? { usuario: () => ({ nombre: 'Ada' }), salir: async () => { salidasSuite++; } } : { T: k => k }, toast() {} });
-T(launcherRoot.innerHTML.includes('NoduStudio IDE') && launcherRoot.innerHTML.includes('href="#/inicio"') && launcherRoot.innerHTML.includes('NoduStudio Graphics') && launcherRoot.innerHTML.includes('NoduStudio Labs') && launcherRoot.innerHTML.includes('NoduStudio AI') && launcherRoot.innerHTML.includes('NoduStudio Sound') && launcherRoot.innerHTML.includes('NoduStudio Engine') && (launcherRoot.innerHTML.match(/suite-state">Próximamente<\/span>/g) || []).length === 5 && !launcherRoot.innerHTML.includes('srshadowmaw.github.io'), 'launcher: presenta los seis productos, cinco próximos y abre el IDE dentro de la app');
-T(launcherRoot.innerHTML.includes('1.0.0 Beta') && launcherRoot.innerHTML.includes('1.1.6 Beta') && launcherRoot.innerHTML.includes('href="#/novedades"'), 'launcher: distingue su versión, muestra la versión del IDE y enlaza sus novedades');
-const updatesSignout = { addEventListener() {} }, updatesRoot = { innerHTML: '', querySelector: () => updatesSignout };
+T(launcherRoot.innerHTML.includes('NoduStudio IDE') && launcherRoot.innerHTML.includes('href="#/inicio"') && launcherRoot.innerHTML.includes('NoduStudio Graphics') && launcherRoot.innerHTML.includes('0.2.0 Alpha') && launcherRoot.innerHTML.includes('NoduStudio Labs') && launcherRoot.innerHTML.includes('NoduStudio AI') && launcherRoot.innerHTML.includes('NoduStudio Sound') && launcherRoot.innerHTML.includes('NoduStudio Engine') && (launcherRoot.innerHTML.match(/suite-state">Próximamente<\/span>/g) || []).length === 4 && launcherRoot.innerHTML.includes('data-suite-notifications') && !launcherRoot.innerHTML.includes('srshadowmaw.github.io'), 'launcher: presenta los seis productos, Graphics disponible, cuatro próximos y notificaciones globales');
+T(launcherRoot.innerHTML.includes('1.0.2 Beta') && launcherRoot.innerHTML.includes('1.1.6 Beta') && launcherRoot.innerHTML.includes('href="#/novedades"'), 'launcher: distingue su versión, muestra la versión del IDE y enlaza sus novedades');
+const updatesControls = new Map([['[data-suite-signout]', crearControl()], ['[data-suite-notifications]', crearControl()], ['[data-suite-notification-count]', {}]]), updatesRoot = { innerHTML: '', querySelector: selector => updatesControls.get(selector) };
 lanzadorMod.routes.novedades(updatesRoot, {}, { use: n => n === 'cuenta' ? { usuario: () => ({ nombre: 'Ada' }), salir: async () => {} } : { T: k => k }, toast() {} });
-T(updatesRoot.innerHTML.includes('NoduStudio Suite Launcher') && updatesRoot.innerHTML.includes('NoduStudio IDE') && updatesRoot.innerHTML.includes('1.0.0 Beta') && updatesRoot.innerHTML.includes('1.1.6 Beta') && updatesRoot.innerHTML.includes('NoduStudio Graphics') && updatesRoot.innerHTML.includes('NoduStudio Engine') && updatesRoot.innerHTML.includes('Sin versión publicada') && updatesRoot.innerHTML.includes('Fallos conocidos') && updatesRoot.innerHTML.includes('Correcciones'), 'launcher: reúne versiones y notas por producto sin asignar versiones a productos próximos');
+T(updatesRoot.innerHTML.includes('NoduStudio Suite Launcher') && updatesRoot.innerHTML.includes('NoduStudio IDE') && updatesRoot.innerHTML.includes('1.0.2 Beta') && updatesRoot.innerHTML.includes('1.1.6 Beta') && updatesRoot.innerHTML.includes('NoduStudio Graphics') && updatesRoot.innerHTML.includes('0.2.0 Alpha') && updatesRoot.innerHTML.includes('NoduStudio Engine') && updatesRoot.innerHTML.includes('Sin versión publicada') && updatesRoot.innerHTML.includes('Fallos conocidos') && updatesRoot.innerHTML.includes('Correcciones'), 'launcher: reúne versiones y notas por producto sin asignar versiones a productos próximos');
 T(Ui.itemsMisCosas('invitado')[0]?.ruta === 'launcher', 'IDE: el menú incluye una ruta de regreso al Launcher');
-botonSalirSuite.click(); await espera(0); T(salidasSuite === 1, 'launcher: el botón de sesión usa la cuenta integrada');
+botonSalirSuite.onclick(); await espera(0); T(salidasSuite === 1, 'launcher: el botón de sesión usa la cuenta integrada');
+// ---- NoduStudio Graphics y Engine
+const documentoGraphics = {
+  version: 1, title: 'Prueba', width: 320, height: 240,
+  layers: [{ name: 'Fondo', visible: true, opacity: 1, file: 'nodustudio-graphics/layers/layer-1.png' }],
+  web: { html: '<h1>Hola</h1>', css: 'h1 { color: red }', tailwind: false }
+};
+T(Graphics.validarWorkspaceGraphics(documentoGraphics) === null &&
+  Graphics.validarWorkspaceGraphics({ ...documentoGraphics, layers: [{ ...documentoGraphics.layers[0], file: '../secreto.png' }] }) !== null &&
+  Graphics.validarWorkspaceGraphics({ ...documentoGraphics, width: 99999 }) !== null, 'Graphics: valida dimensiones, capas y rutas dentro del ZIP');
+const docsProyecto = [], proyectoPrueba = { carpeta: 'demo', nombre: 'Proyecto demo', principal: 'pages/index.html', principalId: 7 };
+const archivosPrueba = {
+  lista: async () => docsProyecto,
+  nuevo: async ({ nombre, texto }) => {
+    const name = Arc.nombreValido(nombre, docsProyecto.map(file => file.name));
+    if (!name) return null;
+    const file = { id: 100 + docsProyecto.length, name, text: texto }; docsProyecto.push(file); return file;
+  }
+};
+const creadorPrueba = { proyectos: async () => [proyectoPrueba] }, apisEngine = { archivos: archivosPrueba, creador: creadorPrueba };
+const appEngine = { use: name => apisEngine[name] };
+const apiGraphics = graphicsApi.default.init(appEngine);
+const svgGuardado = await apiGraphics.saveSvgToProject({ project: 'demo', name: 'Mi dibujo Ñ.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' });
+T(svgGuardado.ok && svgGuardado.relativePath === '../assets/mi-dibujo-n.svg' && svgGuardado.html.includes('<img') &&
+  (await apiGraphics.projects())[0].id === 'demo', 'Engine Graphics: guarda SVG con ruta relativa desde un HTML anidado y lista proyectos');
+const webGuardada = await apiGraphics.saveWebToProject({ project: 'demo', name: 'Tarjeta visual', html: '<main class="p-4">Hola</main>', css: 'main { color: red }', tailwind: true });
+T(webGuardada.ok && webGuardada.folder === 'demo/graphics/tarjeta-visual' &&
+  docsProyecto.find(file => file.id === webGuardada.principalId)?.text.includes('cdn.tailwindcss.com') &&
+  docsProyecto.some(file => file.name === `${webGuardada.folder}/styles.css` && file.text.includes('color: red')), 'Engine Graphics: guarda HTML y CSS reutilizables en el proyecto y añade Tailwind solo cuando se solicita');
+T(!(await apiGraphics.saveSvgToProject({ project: 'otro', name: 'x.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' })).ok &&
+  !(await apiGraphics.saveSvgToProject({ project: 'demo', name: 'x.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"><script></script></svg>' })).ok &&
+  !(await apiGraphics.saveWebToProject({ project: 'demo', name: 'x', html: 'x'.repeat(180001), css: '' })).ok, 'Engine Graphics: rechaza proyecto inexistente, SVG ejecutable y páginas demasiado grandes');
+const engineRegistry = Engine.default.init(appEngine);
+let apiDesconocida = false; try { engineRegistry.api('unknown'); } catch { apiDesconocida = true; }
+T(engineRegistry.list().join() === 'graphics' && engineRegistry.has('graphics') && apiDesconocida, 'Engine: registra cada API por nombre y rechaza una desconocida');
+// ---- notificaciones compartidas entre módulos
+const documentoOriginal = globalThis.document; globalThis.document = undefined;
+const notiStore = new Map(), appNoti = M.createApp();
+appNoti.use = name => name === 'datos' ? {
+  kvGet: async (key, fallback) => notiStore.has(key) ? notiStore.get(key) : fallback,
+  kvSet: async (key, value) => notiStore.set(key, value)
+} : null;
+appNoti.has = () => false;
+const apiNoti = notificacionesMod.init(appNoti);
+await apiNoti.refrescar();
+appNoti.bus.emit('notif:publish', { modulo: 'Graphics', texto: 'Recurso preparado', ruta: 'graphics' });
+await espera(0);
+let avisosGlobales = await apiNoti.lista(), rutaInvalida = false;
+try { await apiNoti.publicar({ modulo: 'Graphics', texto: 'No válido', ruta: 'https://example.com' }); } catch { rutaInvalida = true; }
+T(avisosGlobales.length === 1 && avisosGlobales[0].modulo === 'Graphics' && apiNoti.contador() === 1 && rutaInvalida, 'notificaciones: agrega avisos de módulos y acepta solo rutas internas');
+await apiNoti.marcarLeidas();
+T(apiNoti.contador() === 0 && (await apiNoti.lista())[0].leida === true, 'notificaciones: marca como leídos los avisos locales compartidos');
+globalThis.document = documentoOriginal;
 // ---- datos
 const falso = crearFalso(), app = M.createApp(); app.render = () => {}; const avisos = []; app.toast = x => avisos.push(x);
 const dat = datosMod.init(app); dat._test.setFirebase(falso.F); const apis = { datos: dat, lenguajes: Len.default.init(app) }; app.use = k => apis[k]; app.has = k => k in apis;
@@ -71,9 +125,31 @@ const idi = await idiMod.default.init(app3); T(idi.T('Inicio') === 'Inicio', 'id
 const notasNuevas = [...M.CAMBIOS_VERSION, 'Inicio renovado para continuar proyectos recientes y acceder rápidamente a crear, importar y abrir proyectos.', 'Acceso rediseñado y adaptable, con Google, correo y modo sin cuenta.', 'Novedades de esta versión', 'Preparando tu espacio', 'Accediendo a tu cuenta', 'Verificando tu cuenta', 'Cargando tu perfil', 'Preparando tus proyectos', 'Sincronizando tu espacio', 'Fabricando tu entorno', 'Todo listo, abriendo NoduStudio Suite',
   'Versión', 'Versiones y novedades', 'Volver al Launcher', 'Preparando NoduStudio Suite', 'Verificando el acceso', 'Cargando el catálogo de productos', 'Consulta las versiones, cambios, correcciones e incidencias de cada producto.', 'Cada producto conserva su propio ciclo de publicación.', 'Novedades', 'Correcciones', 'Fallos conocidos', 'En desarrollo', 'No hay elementos documentados en esta categoría para esta versión.', 'Sin versión publicada', 'Las notas de esta aplicación aparecerán cuando se publique su primera versión.', 'Catálogo de productos y acceso integrado al IDE.', 'Notas de versión independientes para cada producto de la Suite.', 'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.',
   'Asistente IA', 'TU CLAVE, TU ELECCIÓN', 'Conecta tu cuenta de OpenAI, Claude o Gemini con tu propia clave API.', 'Privacidad y coste', 'La clave solo se mantiene en la memoria de esta pestaña. No se envía a servidores de NoduStudio ni se guarda. Al enviar, la petición va directamente al proveedor y se aplican sus tarifas.', 'Mientras la pestaña esté abierta, el código de la app puede acceder a la clave. Usa una clave con permisos mínimos y revócala si crees que se expuso.', 'El uso de la API se factura aparte de las suscripciones de ChatGPT, Claude o Gemini.', 'La conversación solo vive en esta pestaña y se borra al recargar.', 'Cada nueva pregunta reenvía al proveedor el historial reciente de esta conversación.', 'Conversación de esta sesión', 'Limpiar conversación', 'Configuración del proveedor', 'Proveedor', 'ID del modelo', 'Clave API', 'Pega tu clave API', 'Borrar clave de esta sesión', 'Incluir el archivo actual', 'Tu pregunta', 'Escribe tu pregunta o pega el error que quieres revisar…', 'Enviar pregunta', 'Clave activa solo en esta pestaña', 'La clave no está configurada', 'Asistente', 'Tú', 'Configura tu proveedor y pregunta lo que quieras sobre programación.', 'Introduce tu clave API para continuar.', 'Escribe una pregunta antes de enviar.', 'Archivo adjunto', 'Consultando al proveedor…', 'No se pudo completar la petición.', 'Preguntar al asistente sobre este archivo', 'Usa tu propia clave API para consultar modelos', 'Algunos proveedores pueden bloquear llamadas directas desde el navegador.', 'El código solo se comparte si adjuntas el archivo y envías la pregunta.'];
+const graphicsKeys = [
+  'Pincel', 'Borrador', 'Línea', 'Rectángulo', 'Elipse', 'Texto', 'Recortar', 'Cuentagotas',
+  'Deshacer', 'Rehacer', 'No se añadió al historial porque el documento ocupa demasiado espacio.', 'No se pudo cambiar el historial por el tamaño del documento.',
+  'Aislada en un marco seguro', 'Aplicar filtro a la capa', 'Biblioteca de ejemplos', 'Biblioteca y ejemplos', 'Blanco y negro', 'Capa', 'Cargar ejemplo', 'Desenfoque', 'Diseño gráfico', 'Diseño web',
+  'Edita HTML y CSS y observa los cambios en la vista previa.', 'Editor web', 'El ZIP contiene archivos inesperados', 'El ZIP contiene archivos inválidos o que superan los límites', 'El ZIP no contiene un proyecto de Graphics válido',
+  'El archivo ZIP supera el límite de 60 MB', 'El archivo de Graphics no tiene un formato válido.', 'El foro y la biblioteca son compartidos por los productos de NoduStudio Suite.', 'Elige un ejemplo',
+  'Escribe el texto que quieres insertar', 'Espacio de trabajo', 'Exportar proyecto ZIP', 'Filtro de imagen', 'Foro de Graphics', 'Girar lienzo 90°', 'Guardar web en proyecto', 'HTML',
+  'Importar archivo ZIP', 'Invertir colores', 'Las dimensiones de una capa no coinciden con el lienzo',   'No se pudieron cargar las notificaciones', 'No se pudo guardar el editor web', 'No se pudo importar el proyecto ZIP',
+  'Portada con Tailwind', 'Proyecto ZIP exportado', 'Proyecto ZIP importado', 'Página web guardada en el proyecto', 'Rellenar capa', 'Selecciona un área de al menos 16 píxeles',
+  'Sepia', 'Sin filtro', 'Tarjeta con degradado', 'Texto para insertar', 'Todo al día', 'Tu texto', 'Una capa del ZIP no es una imagen PNG válida', 'Página web guardada en el proyecto',
+  'Usar Tailwind CSS desde CDN (requiere conexión)', 'Vista previa web', 'Voltear capa',
+  'Editor de imágenes por capas con pincel, borrador, texto, recorte, cuentagotas, filtros y transformaciones.',
+  'Deshacer y rehacer acciones recientes, incluidos los atajos Ctrl/Cmd+Z y Ctrl/Cmd+Y.',
+  'Importación de PNG, JPEG, WebP y proyectos gráficos ZIP; exportación de imágenes y espacios de trabajo ZIP.',
+  'Editor web con ejemplos HTML/CSS, vista previa aislada y Tailwind CSS opcional desde CDN.',
+  'Guardado de recursos gráficos y páginas web dentro de proyectos del IDE mediante la API Graphics de NoduStudio Engine.',
+  'Acceso al foro y a la biblioteca compartidos de NoduStudio Suite.',
+  'La exportación SVG conserva cada capa como una imagen rasterizada; no se importan archivos PSD.',
+  'Ampliar herramientas, formatos y recursos de la biblioteca visual.',
+  'NoduStudio Graphics integra edición de imágenes, diseño web y exportación de proyectos.',
+  'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.'
+];
 for (const idioma of ['en', 'fr', 'de', 'zh', 'ja', 'it', 'pt']) {
   const dic = (await I(`interfaz/i18n/${idioma}.js`)).default;
-  const faltan = notasNuevas.filter(k => typeof dic[k] !== 'string' || dic[k] === k);
+  const faltan = [...notasNuevas, ...graphicsKeys].filter(k => typeof dic[k] !== 'string' || (dic[k] === k && !['HTML', 'Sepia', 'Texto'].includes(k)));
   T(!faltan.length, `idiomas: novedades de la versión traducidas (${idioma})${faltan.length ? `; faltan: ${faltan.join(', ')}` : ''}`);
 }
 idi.T('texto nuevo'); T(idi.faltan().includes('texto nuevo'), 'idiomas: anota lo que falta'); await idi.cambiar('xx'); T(idi.idioma() === 'es', 'idiomas: idioma inexistente vuelve a español'); await idi.cambiar('es');
