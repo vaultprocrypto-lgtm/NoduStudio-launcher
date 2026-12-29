@@ -1,0 +1,63 @@
+import { PROVEEDORES, crearPeticion, extraerTexto, consultarProveedor } from '../../ia/asistente.js';
+
+let ok = 0;
+const T = (cond, msg) => { if (!cond) { console.error('FALLA:', msg); process.exitCode = 1; } else ok++; };
+const clave = 'user-key-example';
+const respuesta = {
+  openai: { output: [{ content: [{ type: 'output_text', text: 'OpenAI OK' }] }] },
+  anthropic: { content: [{ type: 'text', text: 'Claude OK' }] },
+  gemini: { candidates: [{ content: { parts: [{ text: 'Gemini OK' }] } }] }
+};
+
+for (const [id, provider] of Object.entries(PROVEEDORES)) {
+  const req = crearPeticion({ proveedor: id, clave, modelo: provider.modelo, mensaje: 'Ayúdame' });
+  const body = JSON.parse(req.options.body);
+  T(req.options.method === 'POST' && req.url.startsWith('https://'), `${id}: usa HTTPS y POST`);
+  T(!req.url.includes(clave) && !req.options.body.includes(clave), `${id}: no filtra la clave en URL ni cuerpo`);
+  T(extraerTexto(id, respuesta[id]).includes('OK'), `${id}: extrae el texto`);
+}
+
+const openai = crearPeticion({ proveedor: 'openai', clave, modelo: 'gpt-test', mensaje: 'Q', contexto: { nombre: 'app.js', texto: 'const x = 1;' } });
+T(openai.options.headers.Authorization === `Bearer ${clave}` && JSON.parse(openai.options.body).input.includes('app.js'), 'OpenAI: autorización en header y contexto incluido como JSON');
+const anthropic = crearPeticion({ proveedor: 'anthropic', clave, modelo: 'claude-test', mensaje: 'Q' });
+T(anthropic.options.headers['x-api-key'] === clave && anthropic.options.headers['anthropic-dangerous-direct-browser-access'] === 'true', 'Anthropic: cabecera API y acceso directo explícito');
+const gemini = crearPeticion({ proveedor: 'gemini', clave, modelo: 'gemini/test', mensaje: 'Q' });
+T(gemini.options.headers['x-goog-api-key'] === clave && !gemini.url.includes(clave) && gemini.url.includes('gemini%2Ftest'), 'Gemini: clave en header y modelo codificado');
+const historial = [{ role: 'user', texto: 'Primera pregunta' }, { role: 'assistant', texto: 'Primera respuesta' }];
+const histOpenAI = JSON.parse(crearPeticion({ proveedor: 'openai', clave, modelo: 'gpt-test', mensaje: 'Seguimiento', historial }).options.body);
+const histClaude = JSON.parse(crearPeticion({ proveedor: 'anthropic', clave, modelo: 'claude-test', mensaje: 'Seguimiento', historial }).options.body);
+const histGemini = JSON.parse(crearPeticion({ proveedor: 'gemini', clave, modelo: 'gemini-test', mensaje: 'Seguimiento', historial }).options.body);
+T(histOpenAI.input.includes('Primera pregunta') && histOpenAI.input.includes('Primera respuesta') && histOpenAI.input.includes('Seguimiento'), 'OpenAI: incluye el historial de chat');
+T(histClaude.messages.map(x => x.role).join() === 'user,assistant,user', 'Anthropic: conserva roles e historial conversacional');
+T(histGemini.contents.map(x => x.role).join() === 'user,model,user', 'Gemini: traduce el rol assistant a model en el historial');
+const contextoLargo = crearPeticion({ proveedor: 'openai', clave, modelo: 'gpt-test', mensaje: 'Q', contexto: { nombre: 'large.js', texto: 'a'.repeat(40_000) + 'TRUNCATED' } });
+T(JSON.parse(contextoLargo.options.body).input.includes('a'.repeat(40_000)) && !JSON.parse(contextoLargo.options.body).input.includes('TRUNCATED'), 'limita el archivo adjunto a 40 000 caracteres');
+let bad = false;
+try { crearPeticion({ proveedor: 'unknown', clave, modelo: 'x', mensaje: 'q' }); } catch { bad = true; }
+T(bad, 'rechaza proveedor desconocido');
+bad = false;
+try { crearPeticion({ proveedor: 'openai', clave: '', modelo: 'x', mensaje: 'q' }); } catch { bad = true; }
+T(bad, 'requiere clave');
+bad = false;
+try { extraerTexto('openai', { error: { message: 'invalid key' } }); } catch (e) { bad = e.message === 'invalid key'; }
+T(bad, 'propaga errores del proveedor');
+
+for (const id of Object.keys(PROVEEDORES)) {
+  let llamada;
+  const salida = await consultarProveedor({ proveedor: id, clave, modelo: PROVEEDORES[id].modelo, mensaje: 'Q' }, async (url, options) => {
+    llamada = { url, options };
+    return { ok: true, status: 200, json: async () => respuesta[id] };
+  });
+  T(salida.endsWith('OK') && llamada.options.method === 'POST', `${id}: completa la petición API`);
+}
+bad = false;
+try {
+  await consultarProveedor({ proveedor: 'openai', clave, modelo: 'x', mensaje: 'Q' }, async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'Clave no válida' } }) }));
+} catch (e) { bad = e.message === 'Clave no válida'; }
+T(bad, 'muestra el error HTTP comunicado por el proveedor');
+bad = false;
+try { await consultarProveedor({ proveedor: 'openai', clave, modelo: 'x', mensaje: 'Q' }, async () => { throw new TypeError('network'); }); }
+catch (e) { bad = /bloqueó la conexión/.test(e.message); }
+T(bad, 'explica posibles bloqueos de red o CORS');
+
+console.log(`ia.mjs: ${ok} comprobaciones OK`);
