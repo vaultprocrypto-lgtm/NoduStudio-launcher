@@ -10,11 +10,11 @@ const DEFAULT_WIDTH = 960, DEFAULT_HEIGHT = 640, MAX_DIMENSION = 2048, MAX_LAYER
 const MAX_ARCHIVE_SIZE = 60_000_000;
 const MAX_HISTORY_STATES = 4, MAX_HISTORY_BYTES = 24_000_000;
 const TOOLS = [
-  ['move', 'Mover'], ['select', 'Selección'], ['brush', 'Pincel'], ['eraser', 'Borrador'], ['line', 'Línea'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'],
+  ['move', 'Mover'], ['select', 'Selección'], ['brush', 'Pincel'], ['eraser', 'Borrador'], ['gradient', 'Degradado'], ['line', 'Línea'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'],
   ['text', 'Texto'], ['crop', 'Recortar'], ['eyedropper', 'Cuentagotas']
 ];
 const BLEND_MODES = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten'];
-const DEFAULT_SETTINGS = Object.freeze({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, color: '#5b5bd6', brushSize: 8, brushOpacity: 100, font: 'sans-serif', zoom: 100, background: 'checkerboard' });
+const DEFAULT_SETTINGS = Object.freeze({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, color: '#5b5bd6', gradientColor: '#f59e0b', brushSize: 8, brushOpacity: 100, font: 'sans-serif', zoom: 100, background: 'checkerboard' });
 const WEB_EXAMPLES = [
   {
     id: 'gradient-card',
@@ -86,6 +86,7 @@ export function validarAjustesGraphics(value = {}) {
   settings.brushOpacity = entero(settings.brushOpacity, 1, 100, DEFAULT_SETTINGS.brushOpacity);
   settings.zoom = entero(settings.zoom, 25, 200, DEFAULT_SETTINGS.zoom);
   if (!/^#[0-9a-f]{6}$/i.test(settings.color)) settings.color = DEFAULT_SETTINGS.color;
+  if (!/^#[0-9a-f]{6}$/i.test(settings.gradientColor)) settings.gradientColor = DEFAULT_SETTINGS.gradientColor;
   if (!['sans-serif', 'serif', 'monospace', 'cursive'].includes(settings.font)) settings.font = DEFAULT_SETTINGS.font;
   if (!['checkerboard', 'plain', 'dark'].includes(settings.background)) settings.background = DEFAULT_SETTINGS.background;
   return settings;
@@ -104,7 +105,7 @@ export default {
       const preferences = validarAjustesGraphics(await datos.kvGet(SETTINGS_KEY, {}));
       let width = preferences.width, height = preferences.height, title = t('Mi creación');
       let nextId = 1, activeId = null, layers = [], tool = 'brush', color = preferences.color, brushSize = preferences.brushSize;
-      let brushOpacity = preferences.brushOpacity, fontFamily = preferences.font, zoom = preferences.zoom, fillShapes = false, selection = null, floating = null;
+      let brushOpacity = preferences.brushOpacity, fontFamily = preferences.font, zoom = preferences.zoom, gradientColor = preferences.gradientColor, fillShapes = false, selection = null, floating = null;
       let savedAsset = null, savedWeb = null, undoStack = [], redoStack = [], historyBytes = 0, historyBusy = false;
       const controller = new AbortController(), { signal } = controller;
 
@@ -180,6 +181,7 @@ export default {
             <div class="graphics-history"><button class="btn" type="button" data-action="undo" title="Ctrl/Cmd+Z" disabled>${esc(t('Deshacer'))}</button><button class="btn" type="button" data-action="redo" title="Ctrl/Cmd+Y" disabled>${esc(t('Rehacer'))}</button></div>
             <div class="graphics-tool-list">${TOOLS.map(([id, label]) => `<button type="button" class="graphics-tool" data-action="tool" data-tool="${id}" aria-pressed="${id === tool}">${esc(t(label))}</button>`).join('')}</div>
             <label class="graphics-control">${esc(t('Color'))}<input type="color" data-color value="${color}"></label>
+            <label class="graphics-control">${esc(t('Color final del degradado'))}<input type="color" data-gradient-color value="${gradientColor}"></label>
             <label class="graphics-control">${esc(t('Tamaño de pincel'))}<span class="graphics-range"><input type="range" data-brush min="1" max="60" value="${brushSize}"><output data-brush-value>${brushSize}</output></span></label>
             <label class="graphics-control">${esc(t('Opacidad del pincel'))}<span class="graphics-range"><input type="range" data-brush-opacity min="1" max="100" value="${brushOpacity}"><output data-brush-opacity-value>${brushOpacity}%</output></span></label>
             <label class="graphics-control graphics-fill-toggle"><input type="checkbox" data-fill-shapes> ${esc(t('Rellenar formas'))}</label>
@@ -197,6 +199,8 @@ export default {
               <label class="graphics-control">${esc(t('Zoom del lienzo'))}<span class="graphics-range"><input type="range" data-zoom min="25" max="200" value="${zoom}"><output data-zoom-value>${zoom}%</output></span></label>
               <button class="btn" type="button" data-action="clear-selection">${esc(t('Quitar selección'))}</button>
               <button class="btn" type="button" data-action="export-png">${esc(t('Exportar PNG'))}</button>
+              <button class="btn" type="button" data-action="export-jpeg">${esc(t('Exportar JPEG'))}</button>
+              <button class="btn" type="button" data-action="export-webp">${esc(t('Exportar WebP'))}</button>
               <button class="btn" type="button" data-action="export-svg">${esc(t('Exportar SVG'))}</button>
               <button class="btn" type="button" data-action="export-workspace">${esc(t('Exportar proyecto ZIP'))}</button>
             </div>
@@ -227,6 +231,14 @@ export default {
                 <button class="btn" type="button" data-action="copy-html">${esc(t('Copiar etiqueta HTML'))}</button>
                 <button class="btn" type="button" data-action="open-ide">${esc(t('Abrir en IDE'))}</button>
               </div>
+            </section>
+            <section class="graphics-drive">
+              <h2>${esc(t('Google Drive'))}</h2>
+              <p>${esc(t('Autoriza Drive con la sesión de Google existente y guarda una exportación PNG. El permiso Drive se pide solo al conectar.'))}</p>
+              <p class="graphics-drive-status" data-drive-status role="status" aria-live="polite"></p>
+              <button class="btn" type="button" data-action="drive-connect">${esc(t('Autorizar Google Drive'))}</button>
+              <button class="btn btn-primario" type="button" data-action="drive-export" disabled>${esc(t('Guardar PNG en Drive'))}</button>
+              <button class="btn btn-ghost" type="button" data-action="drive-disconnect" hidden>${esc(t('Desconectar Drive'))}</button>
             </section>
             <p class="graphics-engine-note">${esc(t('La integración con proyectos utiliza la API Graphics de NoduStudio Engine.'))}</p>
           </aside>
@@ -549,6 +561,16 @@ export default {
         if (kind === 'line') {
           ctx_.moveTo(from.x, from.y);
           ctx_.lineTo(to.x, to.y);
+        } else if (kind === 'gradient') {
+          const samePoint = from.x === to.x && from.y === to.y;
+          const gradient = ctx_.createLinearGradient(from.x, from.y, samePoint ? to.x + 1 : to.x, samePoint ? to.y + 1 : to.y);
+          gradient.addColorStop(0, color); gradient.addColorStop(1, gradientColor);
+          ctx_.globalAlpha = brushOpacity / 100;
+          ctx_.fillStyle = gradient;
+          const area = rectangle(from, to);
+          ctx_.fillRect(area.x, area.y, Math.max(1, area.width), Math.max(1, area.height));
+          ctx_.restore();
+          return;
         } else if (kind === 'rect') {
           ctx_.rect(from.x, from.y, to.x - from.x, to.y - from.y);
         } else if (kind === 'crop') {
@@ -562,6 +584,21 @@ export default {
         ctx_.stroke();
         ctx_.restore();
       }
+
+      const cuenta = app.use('cuenta');
+      const driveStatus = el.querySelector('[data-drive-status]');
+      const driveUploadButton = el.querySelector('[data-action=drive-export]');
+      const driveDisconnectButton = el.querySelector('[data-action=drive-disconnect]');
+      const actualizarDrive = () => {
+        const status = cuenta.estadoGoogleDrive();
+        driveStatus.textContent = status.conectado
+          ? `${t('Conectado a Google Drive')}${status.email ? ` · ${status.email}` : ''}`
+          : t('Drive no conectado en esta pestaña');
+        driveUploadButton.disabled = !status.conectado;
+        driveDisconnectButton.hidden = !status.conectado;
+      };
+      actualizarDrive();
+      const offDrive = app.bus.on('auth:drive', actualizarDrive);
 
       let drawing = false, origin = null, previous = null;
       const pointerDown = event => {
@@ -746,11 +783,19 @@ export default {
         selection = null; paint();
         let blob;
         try {
-          blob = type === 'image/svg+xml'
-            ? new Blob([toSvg()], { type })
-            : await new Promise((resolve, reject) => stage.toBlob(result => result ? resolve(result) : reject(new Error('No se pudo exportar el lienzo')), type));
+          if (type === 'image/svg+xml') blob = new Blob([toSvg()], { type });
+          else if (type === 'image/jpeg') {
+            const flattened = document.createElement('canvas');
+            flattened.width = width; flattened.height = height;
+            const flattenedContext = flattened.getContext('2d');
+            if (!flattenedContext) throw new Error(t('No se pudo exportar el lienzo'));
+            flattenedContext.fillStyle = '#fff'; flattenedContext.fillRect(0, 0, width, height); flattenedContext.drawImage(stage, 0, 0);
+            blob = await new Promise((resolve, reject) => flattened.toBlob(result => result ? resolve(result) : reject(new Error(t('No se pudo exportar el lienzo'))), type, 0.92));
+          } else blob = await new Promise((resolve, reject) => stage.toBlob(result => result ? resolve(result) : reject(new Error(t('No se pudo exportar el lienzo'))), type, 0.92));
+          if (blob.type !== type) throw new Error(t('Este navegador no admite este formato de exportación.'));
         } finally { selection = previousSelection; paint(); }
-        const fileName = `${title.trim() || 'creacion'}.${type === 'image/png' ? 'png' : 'svg'}`;
+        const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }[type];
+        const fileName = `${title.trim() || 'creacion'}.${extension}`;
         const url = URL.createObjectURL(blob), link = document.createElement('a');
         link.href = url;
         link.download = fileName.replace(/[\\/:*?"<>|]+/g, '-');
@@ -907,6 +952,10 @@ export default {
             }
             case 'export-png':
               await download('image/png'); break;
+            case 'export-jpeg':
+              await download('image/jpeg'); break;
+            case 'export-webp':
+              await download('image/webp'); break;
             case 'export-svg':
               await download('image/svg+xml'); break;
             case 'export-workspace':
@@ -922,6 +971,29 @@ export default {
               if (current() && el.querySelector('[data-filter]').value !== 'none') { rememberHistory(); applyFilter(); await persist(); } break;
             case 'rotate-canvas':
               rememberHistory(); rotateCanvas(); await persist(); break;
+            case 'drive-connect': {
+              button.disabled = true; driveStatus.textContent = t('Esperando autorización de Google…');
+              try { await cuenta.conectarGoogleDrive(); actualizarDrive(); }
+              finally { button.disabled = false; }
+              break;
+            }
+            case 'drive-disconnect':
+              cuenta.desconectarGoogleDrive(); actualizarDrive(); break;
+            case 'drive-export': {
+              button.disabled = true;
+              const previousSelection = selection; selection = null; paint();
+              try {
+                const blob = await new Promise((resolve, reject) => stage.toBlob(result => result ? resolve(result) : reject(new Error(t('No se pudo exportar el lienzo'))), 'image/png'));
+                const result = await cuenta.guardarGoogleDrive({ nombre: `${title.trim() || 'creacion'}.png`, blob, tipo: 'image/png' });
+                driveStatus.textContent = `${t('PNG guardado en Google Drive')}: ${result.nombre}`;
+                if (result.url) {
+                  const link = document.createElement('a'); link.href = result.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = t('Abrir archivo en Google Drive'); driveStatus.append(document.createElement('br'), link);
+                }
+              } finally {
+                selection = previousSelection; paint(); button.disabled = !cuenta.estadoGoogleDrive().conectado;
+              }
+              break;
+            }
             case 'save-project': {
               const save = el.querySelector('[data-action=save-project]');
               save.disabled = true;
@@ -984,6 +1056,7 @@ export default {
         } catch (error) {
           const key = error.message?.startsWith('graphics-') ? error.message : 'No se pudo completar la operación gráfica';
           fail(error, key);
+          if (button.dataset.action.startsWith('drive-')) driveStatus.textContent = error.message || t(key);
           if (button.dataset.action === 'save-web') setWebStatus(error.message || t(key), true);
           el.querySelectorAll('[data-action=save-project],[data-action=save-web],[data-action=export-workspace]').forEach(save => { save.disabled = false; });
         }
@@ -992,6 +1065,7 @@ export default {
       const onInput = event => {
         const target = event.target;
         if (target.matches('[data-color]')) { color = target.value; preferences.color = color; datos.kvSet(SETTINGS_KEY, preferences); }
+        else if (target.matches('[data-gradient-color]')) { gradientColor = target.value; preferences.gradientColor = gradientColor; datos.kvSet(SETTINGS_KEY, preferences); }
         else if (target.matches('[data-brush]')) {
           brushSize = Number(target.value);
           preferences.brushSize = brushSize; datos.kvSet(SETTINGS_KEY, preferences);
@@ -1107,7 +1181,7 @@ export default {
           }
         }
       }
-      return () => { clearTimeout(webSaveTimer); controller.abort(); };
+      return () => { clearTimeout(webSaveTimer); controller.abort(); offDrive(); };
     }
 
     async function ajustes(el) {

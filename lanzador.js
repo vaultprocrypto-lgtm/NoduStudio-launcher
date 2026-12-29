@@ -4,7 +4,7 @@ import { GRAPHICS_VERSION, GRAPHICS_CHANGES } from './graphics/metadata.js';
 import { AI_VERSION, AI_CHANGES } from './ia/metadata.js';
 import { conectarPreferencias, preferenciasHTML } from './interfaz/preferencias.js';
 
-export const LAUNCHER_VERSION = '1.0.3 Beta';
+export const LAUNCHER_VERSION = '1.0.4 Beta';
 
 const LAUNCHER_CHANGES = {
   added: [
@@ -13,7 +13,8 @@ const LAUNCHER_CHANGES = {
     'NoduStudio Graphics añade herramientas de edición por capas, ejemplos visuales y ajustes independientes.',
     'NoduStudio AI está disponible en Alpha con BYOK, historial y catálogo de respuestas.',
     'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.',
-    'Centro de conectores y capacidades con más de 30 servicios y requisitos documentados.'
+    'Centro de conectores y capacidades con más de 30 servicios y requisitos documentados.',
+    'Google Drive se autoriza con OAuth explícito y permite exportar creaciones PNG desde Graphics.'
   ],
   fixed: [
     'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.'

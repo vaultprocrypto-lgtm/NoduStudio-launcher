@@ -36,6 +36,7 @@ export default {
     const errMsg = e => t(ERR[e?.code] ?? e?.code ?? e?.message ?? 'Error');
     const DURACION_CARGA = 1400, MARCA_ACCESO = 'nodustudio:acceso-pendiente';
     let user = null, modo = null, F = null, enlazado = false, esperando = false, accesoSolicitado = false, bienvenida = false, bienvenidaTimer = 0;
+    let driveToken = null, driveTokenExpires = 0, driveUid = null;
     const ir = p => { if (location.hash === '#/' + p) app.render(); else location.hash = '#/' + p; };
     const emitir = () => { bus.emit('auth:user', user); bus.emit('auth:modo', modo); };
     const aviso = e => { const m = errMsg(e); if (m) app.toast(m); };
@@ -67,6 +68,7 @@ export default {
         enlazado = true;
         F.u.onAuthStateChanged(F.auth, x => {
           esperando = false;
+          if (driveUid !== x?.uid) { driveToken = null; driveTokenExpires = 0; driveUid = x?.uid || null; }
           user = x ? { uid: x.uid, email: x.email, nombre: x.displayName || '', verificado: x.emailVerified, proveedores: x.providerData.map(p => p.providerId) } : null;
           if (x) { modo = 'nube'; if (consumirAcceso()) iniciarBienvenida(); }
           else { if (bienvenida) cancelarBienvenida(); if (modo === 'nube') modo = null; }
@@ -84,6 +86,69 @@ export default {
         if (iosPWA()) return await f.u.signInWithRedirect(f.auth, p);        // iPhone con la app instalada: la ventana emergente falla
         await f.u.signInWithPopup(f.auth, p); return true;
       } catch (e) { cancelarMarcaAcceso(); await datos.setSetting('sesion', !!user); aviso(e); return false; }
+    }
+    async function conectarGoogleDrive() {
+      if (modo === 'invitado' || !user) throw new Error(t('Inicia sesión para conectar Google Drive.'));
+      const f = await nube(), raw = f.auth.currentUser;
+      if (!raw || raw.uid !== user.uid) throw new Error(t('No se encontró una sesión activa para autorizar Google Drive.'));
+      if (iosPWA()) throw new Error(t('Para autorizar Drive, abre NoduStudio en el navegador; la ventana OAuth no funciona en la app instalada de iOS.'));
+      const provider = new f.u.GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/drive.file');
+      provider.setCustomParameters({ prompt: 'consent', access_type: 'online' });
+      const tieneGoogle = raw.providerData.some(item => item.providerId === 'google.com');
+      const result = tieneGoogle
+        ? await f.u.reauthenticateWithPopup(raw, provider)
+        : await f.u.linkWithPopup(raw, provider);
+      if (result.user?.uid !== raw.uid) throw new Error(t('La cuenta de Google no coincide con el usuario actual.'));
+      const credential = f.u.GoogleAuthProvider.credentialFromResult(result);
+      if (!credential?.accessToken) throw new Error(t('Google no devolvió autorización para Drive. Revisa el proveedor OAuth de Firebase.'));
+      driveToken = credential.accessToken;
+      driveTokenExpires = Date.now() + 55 * 60 * 1000;
+      driveUid = raw.uid;
+      bus.emit('auth:drive', { conectado: true });
+      return { conectado: true, email: raw.email || user.email, expiresAt: driveTokenExpires };
+    }
+    function estadoGoogleDrive() {
+      const conectado = !!driveToken && Date.now() < driveTokenExpires && driveUid === user?.uid;
+      if (!conectado) { driveToken = null; driveTokenExpires = 0; }
+      return { conectado, email: conectado ? (F?.auth?.currentUser?.email || user?.email || '') : '' };
+    }
+    function desconectarGoogleDrive() {
+      driveToken = null; driveTokenExpires = 0; driveUid = null;
+      bus.emit('auth:drive', { conectado: false });
+    }
+    async function guardarGoogleDrive({ nombre, blob, tipo = 'image/png' }) {
+      if (!estadoGoogleDrive().conectado) throw new Error(t('Conecta Google Drive de nuevo para continuar.'));
+      if (!(blob instanceof Blob) || !['image/png', 'image/jpeg', 'image/svg+xml', 'application/zip'].includes(tipo)) {
+        throw new Error(t('El archivo no tiene un formato admitido para Google Drive.'));
+      }
+      const safeName = String(nombre || 'nodustudio-export').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+      const boundary = `nodustudio_${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
+      const metadata = JSON.stringify({ name: safeName, mimeType: tipo });
+      const body = new Blob([
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+        `--${boundary}\r\nContent-Type: ${tipo}\r\n\r\n`, blob, `\r\n--${boundary}--`
+      ], { type: `multipart/related; boundary=${boundary}` });
+      let response;
+      try {
+        response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body
+        });
+      } catch (error) {
+        if (error instanceof TypeError) throw new Error(t('No se pudo conectar con Google Drive. Comprueba tu conexión.'));
+        throw error;
+      }
+      let result;
+      try { result = await response.json(); }
+      catch { throw new Error(`${t('Respuesta no válida de Google Drive, HTTP')} ${response.status}.`); }
+      if (!response.ok) {
+        if (response.status === 401) desconectarGoogleDrive();
+        throw new Error(result?.error?.message || `${t('Google Drive respondió con HTTP')} ${response.status}.`);
+      }
+      if (!result?.id || !result?.name) throw new Error(t('Google Drive no confirmó el archivo subido.'));
+      return { id: result.id, nombre: result.name, url: result.webViewLink || '' };
     }
     async function correo(tipo, email, clave, nombre) {
       try {
@@ -260,7 +325,7 @@ export default {
       esperando = true;
       nube().catch(() => { esperando = false; modo = 'invitado'; emitir(); app.toast(t('Sin conexión: trabajas en modo local')); app.render(); });
     }
-    return { usuario: () => user, modo: () => modo, invitado, loginGoogle, correo, olvido, salir, exportar, borrar, alEliminar: fn => ganchos.push(fn), _login: login, _perfil: perfil, _cargando: cargando };
+    return { usuario: () => user, modo: () => modo, invitado, loginGoogle, conectarGoogleDrive, estadoGoogleDrive, desconectarGoogleDrive, guardarGoogleDrive, correo, olvido, salir, exportar, borrar, alEliminar: fn => ganchos.push(fn), _login: login, _perfil: perfil, _cargando: cargando };
   },
   routes: { login: (el, ctx, app) => app.use('cuenta')._login?.(el), perfil: (el, ctx, app) => app.use('cuenta')._perfil?.(el), cargando: (el, ctx, app) => app.use('cuenta')._cargando?.(el) }
 };

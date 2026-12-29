@@ -530,6 +530,8 @@ body.con-fondo{background:linear-gradient(color-mix(in srgb,var(--bg) calc(var(-
 .graphics-layer-name{grid-column:2/-1;width:100%;min-width:0;min-height:28px;padding:4px 6px;border:1px solid var(--borde);border-radius:6px;background:var(--panel);color:var(--texto);font-size:11px}
 .graphics-layer-opacity{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--suave);font-size:10px}.graphics-layer-opacity input{min-width:0;flex:1;accent-color:var(--acento)}
 .graphics-clear{margin-top:8px}
+.graphics-drive{display:grid;gap:8px;padding:14px;border:1px solid color-mix(in srgb,var(--acento) 28%,var(--borde));border-radius:12px;background:color-mix(in srgb,var(--acento) 5%,var(--panel))}
+.graphics-drive h2{margin:0;font-size:14px}.graphics-drive p{margin:0;color:var(--suave);font-size:11px;line-height:1.5}.graphics-drive .btn{width:100%;min-height:36px;font-size:11px}.graphics-drive .btn[hidden]{display:none}.graphics-drive-status:empty{display:none}.graphics-drive-status a{color:var(--acento);overflow-wrap:anywhere}
 .graphics-project{padding-top:14px;border-top:1px solid var(--borde)}.graphics-project>p{margin:7px 0;color:var(--suave);font-size:11px;line-height:1.5}
 .graphics-project select{width:100%;color:var(--texto)}.graphics-project-link{display:flex;align-items:center;justify-content:center}
 .graphics-no-project{padding:10px;border:1px dashed var(--borde);border-radius:9px}

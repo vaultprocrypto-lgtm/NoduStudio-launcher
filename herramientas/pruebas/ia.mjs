@@ -82,7 +82,7 @@ try {
 } catch (error) { bad = /PNG válida/.test(error.message); }
 T(bad, 'imágenes: rechaza una respuesta que no sea base64');
 const apiIA = await asistenteMod.init({ use: () => ({ localOnly: async () => {} }), has: () => false });
-const connectorRoot = { innerHTML: '', addEventListener(_type, handler) { this.handler = handler; }, removeEventListener() {} };
+const connectorRoot = { innerHTML: '', querySelector() { return null; }, addEventListener(_type, handler) { this.handler = handler; }, removeEventListener() {} };
 asistenteMod.routes.conectores(connectorRoot, {}, { use: () => apiIA });
 T((connectorRoot.innerHTML.match(/class="connector-card"/g) || []).length === CONECTORES.length &&
   connectorRoot.innerHTML.includes('OAuth') && connectorRoot.innerHTML.includes('no conecta ni autentica cuentas') &&

@@ -194,19 +194,38 @@ export default {
     function paginaConectores(el) {
       const grupos = [...new Set(CONECTORES.map(item => item.category))];
       const slug = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const driveControl = app.has?.('cuenta')
+        ? `<div class="connector-oauth"><span data-connector-drive-status role="status" aria-live="polite"></span><button class="btn" type="button" data-connect-google-drive>${esc(t('Autorizar Google Drive con la sesión actual'))}</button><a class="btn btn-ghost" href="#/graphics">${esc(t('Exportar imagen desde Graphics'))}</a></div>`
+        : '';
       el.innerHTML = `<main class="ai-page connector-page">
         <header class="ai-head"><div><p class="ai-kicker">${esc(t('NODUSTUDIO ENGINE'))}</p><h1>${esc(t('Centro de conectores'))}</h1><p>${esc(t('Explora servicios externos y sus requisitos de integración.'))}</p></div><a class="btn btn-ghost ai-back" href="#/launcher">${esc(t('Volver al Launcher'))}</a></header>
         <aside class="ai-privacy"><b>${esc(t('Conexiones seguras'))}</b><p>${esc(t('Este catálogo ofrece documentación y portales oficiales; no conecta ni autentica cuentas por sí mismo. Cada integración real requiere configurar OAuth o un backend seguro. No pegues tokens en esta aplicación estática.'))}</p></aside>
         <nav class="connector-categories" aria-label="${esc(t('Categorías de conectores'))}"><button class="chip" type="button" data-connector-target="connector-all">${esc(t('Todos'))}</button>${grupos.map(group => `<button class="chip" type="button" data-connector-target="connector-${slug(group)}">${esc(t(group))}</button>`).join('')}</nav>
-        <div class="connector-grid" id="connector-all">${grupos.map(group => `<section class="connector-group" id="connector-${slug(group)}"><h2>${esc(t(group))}</h2><div>${CONECTORES.filter(item => item.category === group).map(item => `<article class="connector-card" id="connector-${esc(item.id)}"><span class="connector-category">${esc(t(item.category))}</span><h3>${esc(t(item.name))}</h3><p>${esc(t(item.info))}</p><div class="connector-actions"><a class="btn" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(t('Abrir portal oficial'))}</a><a class="btn btn-ghost" href="${esc(item.docs)}" target="_blank" rel="noopener noreferrer">${esc(t('Documentación'))}</a></div></article>`).join('')}</div></section>`).join('')}</div>
+        <div class="connector-grid" id="connector-all">${grupos.map(group => `<section class="connector-group" id="connector-${slug(group)}"><h2>${esc(t(group))}</h2><div>${CONECTORES.filter(item => item.category === group).map(item => `<article class="connector-card" id="connector-${esc(item.id)}"><span class="connector-category">${esc(t(item.category))}</span><h3>${esc(t(item.name))}</h3><p>${esc(t(item.info))}</p><div class="connector-actions"><a class="btn" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(t('Abrir portal oficial'))}</a><a class="btn btn-ghost" href="${esc(item.docs)}" target="_blank" rel="noopener noreferrer">${esc(t('Documentación'))}</a></div>${item.id === 'drive' ? driveControl : ''}</article>`).join('')}</div></section>`).join('')}</div>
       </main>`;
+      const driveStatus = el.querySelector('[data-connector-drive-status]');
+      const actualizarDrive = () => {
+        if (!driveStatus) return;
+        const status = app.use('cuenta').estadoGoogleDrive();
+        driveStatus.textContent = status.conectado ? `${t('Conectado a Google Drive')}${status.email ? ` · ${status.email}` : ''}` : t('Drive no conectado en esta pestaña');
+      };
+      actualizarDrive();
+      const offDrive = app.bus?.on('auth:drive', actualizarDrive) || (() => {});
       const click = event => {
         const button = event.target.closest('[data-connector-target]');
-        if (!button) return;
-        el.querySelector(`#${button.dataset.connectorTarget}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (button) {
+          el.querySelector(`#${button.dataset.connectorTarget}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const connect = event.target.closest('[data-connect-google-drive]');
+        if (!connect) return;
+        connect.disabled = true; driveStatus.textContent = t('Esperando autorización de Google…');
+        app.use('cuenta').conectarGoogleDrive().then(actualizarDrive).catch(error => {
+          driveStatus.textContent = error.message || t('No se pudo conectar Google Drive.');
+        }).finally(() => { connect.disabled = false; });
       };
       el.addEventListener('click', click);
-      return () => el.removeEventListener('click', click);
+      return () => { el.removeEventListener('click', click); offDrive(); };
     }
 
     async function pantalla(el, ctx = {}) {
