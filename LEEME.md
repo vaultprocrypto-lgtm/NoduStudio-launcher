@@ -4,17 +4,19 @@ NoduStudio Suite Launcher integra el IDE completo dentro de una aplicación: acc
 
 La versión pública anterior del IDE permanece en [NoduStudio Web](https://srshadowmaw.github.io/NoduStudio-web/); esta fuente integra el IDE y el Launcher.
 
+**Versión del Launcher: 1.0.0 Beta.** El Launcher tiene versionado independiente del IDE. Abre **Versiones y novedades** desde su cabecera para consultar los cambios, correcciones, incidencias conocidas y trabajo en curso de cada producto. Los productos que aún están en preparación no muestran una versión ni notas inventadas.
+
 **Versión del IDE: 1.1.6 Beta.** Incorpora un planificador con hoja de ruta, changelog, timeline que también muestra los plazos existentes, documentación/notas locales y creador de presentaciones tipo pitch. Las notas exportan a Markdown y las presentaciones se imprimen desde el navegador para guardarlas como PDF. Los datos del planificador permanecen en el dispositivo y no se sincronizan con Firestore.
 
 ### Novedades de 1.1.3 Beta
 - **Inicio renovado como panel de trabajo:** continuar con el archivo abierto más reciente, crear o importar proyectos y acceder a Mis proyectos. Se excluye `.nodustudio.json` de la lista de archivos recientes.
 - **Acceso rediseñado y adaptable** para móvil y escritorio. Se mantienen los flujos existentes de Google, correo, registro, recuperación de contraseña y modo sin cuenta.
 - **Preferencias respetadas:** temas, modo Simple, Zen y movimiento reducido.
-- **Novedades de versión:** el resumen de cambios está disponible en el panel plegable del Inicio. La versión se define en `main.js` (`VERSION`) y las notas en `interfaz/ui.js` (`TABLERO_VERSION`).
+- **Novedades de versión:** el IDE mantiene su panel en Inicio y el Launcher muestra las fichas de cada producto en `#/novedades`. La versión del IDE está en `main.js` (`VERSION`) y sus notas en `interfaz/ui.js` (`TABLERO_VERSION`); la versión y notas del Launcher están en `lanzador.js` (`LAUNCHER_VERSION` y `LAUNCHER_CHANGES`).
 - **Verificación de esta entrega:** pruebas de base, IDE, ejecución, SQL y creador (294 comprobaciones); auditoría de 7 idiomas y 20 módulos activos, sin errores ni avisos.
 
 ### Novedades de 1.1.4 Beta
-La app incorpora transiciones breves al cambiar de sección y entre las vistas del acceso, mantiene el panel de marca y el correo al alternar entrar/crear cuenta, y muestra la versión y las novedades plegables desde el login. Tras un acceso correcto presenta una preparación animada de **5,5 segundos** con barra de progreso y pasos visuales; no añade espera a errores de autenticación ni al modo sin cuenta. Los cambios respetan el ajuste de movimiento reducido y `prefers-reduced-motion`; los textos nuevos están traducidos en los siete idiomas.
+La app incorpora transiciones breves al cambiar de sección y entre las vistas del acceso, y mantiene el correo al alternar entrar/crear cuenta. La preparación tras el login ahora es propia de Suite, dura **1,4 segundos** y no carga ni simula la preparación del IDE; el modo sin cuenta entra directamente. Se respeta el ajuste de movimiento reducido y `prefers-reduced-motion`.
 
 ### Novedades de 1.1.5 Beta
 El asistente de IA permite conectar las API de OpenAI, Anthropic (Claude) y Google (Gemini) con una clave elegida por el usuario. La clave y el historial reciente solo viven en memoria de la pestaña; las peticiones se envían directamente al proveedor y nunca a Firebase/Firestore. El archivo activo del IDE solo se adjunta con consentimiento explícito. El código de la app puede acceder a la clave mientras esté activa, así que se recomienda restringirla y revocarla si se expone. La API se factura por separado de las suscripciones web y a la cuenta del usuario; el acceso directo desde navegador también depende de las políticas CORS del proveedor.
@@ -147,10 +149,10 @@ Detalle técnico en la cabecera de `ejecucion/sandbox.js`. Resumen:
 - En el IDE, **Archivos** abre el árbol del proyecto: panel lateral en tablet/PC y hoja inferior en móvil. Desde cada archivo o carpeta se puede abrir, crear, renombrar, duplicar o enviar a la papelera; renombrar y borrar carpetas afecta sus rutas descendientes y la papelera permite restaurarlas agrupadas.
 - Las carpetas vacías se guardan en el dispositivo; al añadir archivos, las rutas de esos archivos también representan la carpeta. Una carpeta con más de 1,5 millones de caracteres no se elimina en bloque para evitar perder datos: hay que borrar archivos por separado.
 - **Arquitectura** resume las carpetas, archivos y extensiones del proyecto a partir del contenido actual.
-- El tablero público de inicio toma la versión de `main.js` (`VERSION`) y sus textos de `TABLERO_VERSION` en `interfaz/ui.js`. Actualiza esa ficha al preparar cada versión; las limitaciones sin validar deben aparecer como pendientes, no como errores confirmados.
+- El tablero del IDE toma su versión de `main.js` (`VERSION`) y sus textos de `TABLERO_VERSION` en `interfaz/ui.js`. Las fichas del Launcher usan `LAUNCHER_VERSION` y `LAUNCHER_CHANGES` de `lanzador.js`; actualiza cada producto de forma independiente. No asignes versiones a productos no publicados ni presentes una prueba pendiente como una incidencia confirmada.
 
 ## Versionado, pruebas y publicación
-- **Número visible:** cambia `VERSION` en `main.js`; el tablero del Inicio lo muestra automáticamente. Usa el incremento de versión acordado para distinguir entregas y no reutilices un número publicado.
+- **Números visibles:** cambia `LAUNCHER_VERSION` en `lanzador.js` solo para el Launcher, y `VERSION` en `main.js` para el IDE. Cada pantalla de novedades muestra el dato de su producto sin mezclar ciclos de publicación.
 - **Notas de versión:** actualiza `TABLERO_VERSION` en `interfaz/ui.js` con cambios verificables, correcciones, limitaciones conocidas y trabajo en curso. No presentes una prueba pendiente como una incidencia confirmada.
 - **Documentación:** actualiza este archivo y el README del repositorio de publicación en cada entrega, incluyendo versión, cambios para usuarios, cómo probar y cómo desplegar. Mantén las notas técnicas históricas separadas de las instrucciones vigentes.
 - **Comprobaciones mínimas:** `node herramientas/auditar.mjs` y las pruebas relacionadas de `herramientas/pruebas/`; consulta `herramientas/pruebas/LEEME.md` para el inventario completo.

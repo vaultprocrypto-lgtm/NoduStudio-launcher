@@ -1,11 +1,27 @@
-import { esc } from './main.js';
+import { esc, VERSION, CAMBIOS_VERSION } from './main.js';
+import { TABLERO_VERSION } from './interfaz/ui.js';
+
+export const LAUNCHER_VERSION = '1.0.0 Beta';
+
+const LAUNCHER_CHANGES = {
+  added: [
+    'Catálogo de productos y acceso integrado al IDE.',
+    'Notas de versión independientes para cada producto de la Suite.'
+  ],
+  fixed: [
+    'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.'
+  ],
+  issues: [],
+  progress: []
+};
 
 const PRODUCTS = [
   {
     name: 'NoduStudio IDE',
     description: 'Entorno de desarrollo integrado para crear, editar, ejecutar y gestionar proyectos de software.',
     icon: 'code',
-    available: true
+    available: true,
+    version: VERSION
   },
   {
     name: 'NoduStudio Graphics',
@@ -48,32 +64,55 @@ function card(product, t) {
   const state = product.available
     ? `<span class="suite-state suite-state-live">${esc(t('Disponible'))}</span>`
     : `<span class="suite-state">${esc(t('Próximamente'))}</span>`;
-  const body = `${icon}${state}<span class="suite-card-copy"><span class="suite-card-title">${esc(product.name)}</span><span class="suite-card-description">${esc(t(product.description))}</span><span class="suite-card-action">${esc(t(product.available ? 'Abrir NoduStudio IDE' : 'Parte de la Suite'))}<span aria-hidden="true">↗</span></span></span>`;
+  const version = product.version
+    ? `<span class="suite-card-version">${esc(t('Versión'))} ${esc(product.version)}</span>`
+    : '';
+  const body = `${icon}${state}<span class="suite-card-copy"><span class="suite-card-title-row"><span class="suite-card-title">${esc(product.name)}</span>${version}</span><span class="suite-card-description">${esc(t(product.description))}</span><span class="suite-card-action">${esc(t(product.available ? 'Abrir NoduStudio IDE' : 'Parte de la Suite'))}<span aria-hidden="true">↗</span></span></span>`;
 
   return product.available
     ? `<a class="suite-card suite-card-ide" href="#/inicio" aria-label="${esc(t('Abrir NoduStudio IDE'))}">${body}</a>`
     : `<article class="suite-card suite-card-soon" aria-disabled="true">${body}</article>`;
 }
 
+function header(cuenta, user, t, onUpdates) {
+  const nombre = user?.nombre || user?.email?.split('@')[0] || t('Invitado');
+  const action = onUpdates
+    ? `<a class="suite-header-link" href="#/novedades">${esc(t('Versiones y novedades'))}</a>`
+    : `<a class="suite-header-link" href="#/launcher">${esc(t('Volver al Launcher'))}</a>`;
+
+  return `<header class="suite-header">
+    <a class="suite-brand" href="#/launcher" aria-label="NoduStudio Suite Launcher">
+      <img src="assets/iconos/marca.png" alt="" width="40" height="40">
+      <span>NoduStudio <b>Suite</b></span>
+    </a>
+    <div class="suite-account">${action}
+      <span class="suite-account-name">${esc(t('Hola'))}, ${esc(nombre)}</span>
+      <button class="suite-signout" type="button" data-suite-signout>${esc(t('Cerrar sesión'))}</button>
+    </div>
+  </header>`;
+}
+
+function bindSignout(el, cuenta, app, t) {
+  const signout = el.querySelector('[data-suite-signout]');
+  signout.addEventListener('click', () => {
+    signout.disabled = true;
+    cuenta.salir().catch(error => {
+      console.error('[launcher] no se pudo cerrar sesión', error);
+      app.toast(t('No se pudo cerrar sesión'));
+      signout.disabled = false;
+    });
+  });
+}
+
 function render(el, app) {
   const cuenta = app.use('cuenta');
   const user = cuenta.usuario();
   const t = key => app.use('idiomas').T(key);
-  const nombre = user?.nombre || user?.email?.split('@')[0] || t('Invitado');
 
   el.innerHTML = `<main class="suite-launcher">
-    <header class="suite-header">
-      <a class="suite-brand" href="#/launcher" aria-label="NoduStudio Suite Launcher">
-        <img src="assets/iconos/marca.png" alt="" width="40" height="40">
-        <span>NoduStudio <b>Suite</b></span>
-      </a>
-      <div class="suite-account">
-        <span class="suite-account-name">${esc(t('Hola'))}, ${esc(nombre)}</span>
-        <button class="suite-signout" type="button" data-suite-signout>${esc(t('Cerrar sesión'))}</button>
-      </div>
-    </header>
+    ${header(cuenta, user, t, true)}
     <section class="suite-intro" aria-labelledby="suite-title">
-      <p class="suite-kicker">NODUSTUDIO SUITE LAUNCHER</p>
+      <p class="suite-kicker">NODUSTUDIO SUITE LAUNCHER <span class="suite-version">${esc(t('Versión'))} ${LAUNCHER_VERSION}</span></p>
       <h1 id="suite-title">${esc(t('Un ecosistema. Múltiples herramientas. Una experiencia conectada.'))}</h1>
       <p>${esc(t('Centro de acceso y gestión del ecosistema NoduStudio Suite'))}</p>
     </section>
@@ -87,15 +126,76 @@ function render(el, app) {
     <footer class="suite-footer"><span>NoduStudio Suite</span><span>${esc(t('Crea, desarrolla, diseña, experimenta y despliega desde un mismo entorno.'))}</span></footer>
   </main>`;
 
-  const signout = el.querySelector('[data-suite-signout]');
-  signout.addEventListener('click', () => {
-    signout.disabled = true;
-    cuenta.salir().catch(error => {
-      console.error('[launcher] no se pudo cerrar sesión', error);
-      app.toast(t('No se pudo cerrar sesión'));
-      signout.disabled = false;
-    });
-  });
+  bindSignout(el, cuenta, app, t);
+}
+
+function releaseGroup(title, changes, t) {
+  return `<section class="suite-release-group"><h3>${esc(t(title))}</h3>${changes.length
+    ? `<ul>${changes.map(change => `<li>${esc(t(change))}</li>`).join('')}</ul>`
+    : `<p class="suite-release-empty">${esc(t('No hay elementos documentados en esta categoría para esta versión.'))}</p>`}</section>`;
+}
+
+function releaseCard({ name, version, available, changes }, t) {
+  const state = available ? 'Disponible' : 'Próximamente';
+  const versionLabel = version ? `${t('Versión')} ${version}` : t('Sin versión publicada');
+  const history = available
+    ? `<div class="suite-release-groups">
+        ${releaseGroup('Novedades', changes.added, t)}
+        ${releaseGroup('Correcciones', changes.fixed, t)}
+        ${releaseGroup('Fallos conocidos', changes.issues, t)}
+        ${releaseGroup('En desarrollo', changes.progress, t)}
+      </div>`
+    : `<p class="suite-release-pending">${esc(t('Las notas de esta aplicación aparecerán cuando se publique su primera versión.'))}</p>`;
+
+  return `<article class="suite-release-card">
+    <header class="suite-release-card-head"><div><span class="suite-release-state ${available ? 'is-live' : ''}">${esc(t(state))}</span><h2>${esc(name)}</h2></div><span class="suite-version">${esc(versionLabel)}</span></header>
+    ${history}
+  </article>`;
+}
+
+function renderUpdates(el, app) {
+  const cuenta = app.use('cuenta');
+  const user = cuenta.usuario();
+  const t = key => app.use('idiomas').T(key);
+  const releases = [
+    {
+      name: 'NoduStudio Suite Launcher',
+      version: LAUNCHER_VERSION,
+      available: true,
+      changes: LAUNCHER_CHANGES
+    },
+    {
+      name: 'NoduStudio IDE',
+      version: VERSION,
+      available: true,
+      changes: {
+        added: CAMBIOS_VERSION,
+        fixed: TABLERO_VERSION.corregido,
+        issues: TABLERO_VERSION.incidencias,
+        progress: TABLERO_VERSION.enCurso
+      }
+    },
+    ...PRODUCTS.filter(product => !product.available).map(product => ({
+      name: product.name,
+      version: null,
+      available: false
+    }))
+  ];
+
+  el.innerHTML = `<main class="suite-launcher suite-updates-page">
+    ${header(cuenta, user, t, false)}
+    <section class="suite-updates-intro" aria-labelledby="updates-title">
+      <p class="suite-kicker">NODUSTUDIO SUITE</p>
+      <h1 id="updates-title">${esc(t('Versiones y novedades'))}</h1>
+      <p>${esc(t('Consulta las versiones, cambios, correcciones e incidencias de cada producto.'))}</p>
+    </section>
+    <section class="suite-release-list" aria-label="${esc(t('Versiones y novedades'))}">
+      ${releases.map(release => releaseCard(release, t)).join('')}
+    </section>
+    <footer class="suite-footer"><span>NoduStudio Suite</span><span>${esc(t('Cada producto conserva su propio ciclo de publicación.'))}</span></footer>
+  </main>`;
+
+  bindSignout(el, cuenta, app, t);
 }
 
 export default {
@@ -105,6 +205,7 @@ export default {
     return {};
   },
   routes: {
-    launcher: (el, ctx, app) => render(el, app)
+    launcher: (el, ctx, app) => render(el, app),
+    novedades: (el, ctx, app) => renderUpdates(el, app)
   }
 };

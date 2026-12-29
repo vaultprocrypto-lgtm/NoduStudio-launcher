@@ -33,8 +33,8 @@ export default {
   async init(app) {
     const datos = app.use('datos'), bus = app.bus, ganchos = [], t = k => (app.has('idiomas') ? app.use('idiomas').T(k) : k);
     const errMsg = e => t(ERR[e?.code] ?? e?.code ?? e?.message ?? 'Error');
-    const DURACION_CARGA = 5500, MARCA_ACCESO = 'nodustudio:acceso-pendiente';
-    let user = null, modo = null, F = null, enlazado = false, esperando = false, accesoSolicitado = false, bienvenida = false, bienvenidaDesde = 0, bienvenidaTimer = 0;
+    const DURACION_CARGA = 1400, MARCA_ACCESO = 'nodustudio:acceso-pendiente';
+    let user = null, modo = null, F = null, enlazado = false, esperando = false, accesoSolicitado = false, bienvenida = false, bienvenidaTimer = 0;
     const ir = p => { if (location.hash === '#/' + p) app.render(); else location.hash = '#/' + p; };
     const emitir = () => { bus.emit('auth:user', user); bus.emit('auth:modo', modo); };
     const aviso = e => { const m = errMsg(e); if (m) app.toast(m); };
@@ -52,10 +52,10 @@ export default {
       accesoSolicitado = false;
       try { globalThis.sessionStorage?.removeItem(MARCA_ACCESO); } catch (e) { console.warn('[cuenta] no se pudo limpiar el acceso pendiente', e); }
     };
-    const cancelarBienvenida = () => { clearTimeout(bienvenidaTimer); bienvenida = false; bienvenidaDesde = 0; };
+    const cancelarBienvenida = () => { clearTimeout(bienvenidaTimer); bienvenida = false; };
     const iniciarBienvenida = () => {
-      cancelarBienvenida(); bienvenida = true; bienvenidaDesde = Date.now();
-      bienvenidaTimer = setTimeout(() => { bienvenida = false; bienvenidaDesde = 0; ir('launcher'); }, DURACION_CARGA);
+      cancelarBienvenida(); bienvenida = true;
+      bienvenidaTimer = setTimeout(() => { bienvenida = false; ir('launcher'); }, DURACION_CARGA);
       bienvenidaTimer?.unref?.();
     };
 
@@ -193,40 +193,18 @@ export default {
     }
 
     function cargando(el) {
-      const pasos = [
-        { comando: 'auth.session.verify', texto: 'Verificando tu cuenta' },
-        { comando: 'profile.load', texto: 'Cargando tu perfil' },
-        { comando: 'projects.prepare', texto: 'Preparando tus proyectos' },
-        { comando: 'workspace.sync', texto: 'Sincronizando tu espacio' },
-        { comando: 'environment.build', texto: 'Fabricando tu entorno' },
-        { comando: 'nodustudio.ready', texto: 'Todo listo, abriendo NoduStudio Suite' }
-      ];
-      el.innerHTML = `<section class="auth-loading" aria-label="${esc(t('Preparando tu espacio'))}"><div class="auth-loading-card">
-        <div class="auth-loading-brand"><img class="logo-marca" src="assets/iconos/marca.png" alt="" width="132" height="78"><span>${esc(APP.nombre)}</span></div>
-        <p class="auth-loading-kicker">${esc(t('Accediendo a tu cuenta'))}</p><h1>${esc(t('Preparando tu espacio'))}</h1>
-        <p class="auth-loading-status" id="auth-loading-status" aria-live="polite"></p>
-        <div class="auth-progress" id="auth-progress" role="progressbar" aria-label="${esc(t('Preparando tu espacio'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="auth-progress-fill"></span></div>
-        <span class="auth-progress-value" id="auth-progress-value">00%</span>
-        <ol class="auth-terminal" aria-hidden="true">${pasos.map(p => `<li data-loading-step><span class="auth-terminal-mark"></span><code>&gt; ${p.comando}</code></li>`).join('')}</ol>
-      </div></section>`;
-      const estado = el.querySelector('#auth-loading-status'), barra = el.querySelector('#auth-progress'), relleno = el.querySelector('.auth-progress-fill'), valor = el.querySelector('#auth-progress-value'), filas = [...el.querySelectorAll('[data-loading-step]')];
-      const inicio = bienvenidaDesde || Date.now(), inicioAnimacion = Math.min(DURACION_CARGA, Date.now() - inicio);
-      relleno.style.animationDelay = `-${inicioAnimacion}ms`;
-      let pasoAnterior = -1;
-      const actualizar = () => {
-        const transcurrido = Math.min(DURACION_CARGA, Math.max(0, Date.now() - inicio)), progreso = Math.floor(transcurrido / DURACION_CARGA * 100);
-        const paso = Math.min(pasos.length - 1, Math.floor(transcurrido / DURACION_CARGA * pasos.length));
-        barra.setAttribute('aria-valuenow', String(progreso)); valor.textContent = `${String(progreso).padStart(2, '0')}%`;
-        if (paso !== pasoAnterior) {
-          estado.textContent = t(pasos[paso].texto);
-          filas.forEach((fila, i) => { fila.classList.toggle('is-done', i < paso); fila.classList.toggle('is-current', i === paso); });
-          const reduceMotion = document.body?.classList?.contains?.('sin-mov') || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-          if (reduceMotion) relleno.style.transform = `scaleX(${paso / pasos.length})`;
-          pasoAnterior = paso;
-        }
-      };
-      actualizar(); const reloj = setInterval(actualizar, 100);
-      return () => clearInterval(reloj);
+      el.innerHTML = `<section class="suite-login-loading" aria-label="${esc(t('Preparando NoduStudio Suite'))}">
+        <div class="suite-login-loading-card">
+          <div class="suite-login-loading-brand"><img src="assets/iconos/marca.png" alt="" width="44" height="44"><span>NoduStudio <b>Suite</b></span></div>
+          <p class="suite-kicker">${esc(t('Verificando el acceso'))}</p>
+          <h1>${esc(t('Preparando NoduStudio Suite'))}</h1>
+          <p class="suite-login-loading-status" aria-live="polite">${esc(t('Cargando el catálogo de productos'))}</p>
+          <div class="suite-login-progress" role="progressbar" aria-label="${esc(t('Preparando NoduStudio Suite'))}" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        </div>
+      </section>`;
+      const progress = el.querySelector('.suite-login-progress > span');
+      progress.style.animationDuration = `${DURACION_CARGA}ms`;
+      return () => {};
     }
 
     /* ---------- Perfil ---------- */
