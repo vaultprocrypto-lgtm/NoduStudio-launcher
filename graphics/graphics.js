@@ -251,6 +251,8 @@ export default {
         <section class="graphics-advanced" data-graphics-panel="fabric" hidden>
           <header class="graphics-web-heading"><div><h2>${esc(t('Editor avanzado con Fabric.js'))}</h2><p>${esc(t('Edición local por objetos: agrega texto, formas e imágenes; selecciona y transforma cada objeto.'))}</p></div></header>
           <div class="fabric-toolbar">
+            <button class="btn" type="button" data-fabric-action="undo" aria-label="${esc(t('Deshacer'))}" title="${esc(t('Deshacer'))}" disabled>↶ ${esc(t('Deshacer'))}</button>
+            <button class="btn" type="button" data-fabric-action="redo" aria-label="${esc(t('Rehacer'))}" title="${esc(t('Rehacer'))}" disabled>↷ ${esc(t('Rehacer'))}</button>
             <button class="btn" type="button" data-fabric-action="text">${esc(t('Añadir texto'))}</button>
             <button class="btn" type="button" data-fabric-action="rect">${esc(t('Añadir rectángulo'))}</button>
             <button class="btn" type="button" data-fabric-action="circle">${esc(t('Añadir círculo'))}</button>

@@ -1007,5 +1007,6 @@ export default {
  "No se pudo conectar con Photopea. Comprueba tu conexión e inténtalo de nuevo.": "无法连接到 Photopea。请检查网络连接后重试。",
  "Graphics añade un editor local con Fabric.js y una conexión opcional con Photopea.": "Graphics 新增本地 Fabric.js 编辑器和可选的 Photopea 连接。",
  "Editor avanzado local con Fabric.js: objetos de texto, formas, dibujo libre e importación de imágenes.": "本地 Fabric.js 高级编辑器：文本对象、形状、自由绘制和图像导入。",
- "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "可选 Photopea 集成，可编辑外部图像并以新的 PNG 图层返回。"
+ "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "可选 Photopea 集成，可编辑外部图像并以新的 PNG 图层返回。",
+ "Deshacer/rehacer de hasta 30 cambios en el editor avanzado Fabric.js, con botones y atajos de teclado.": "在 Fabric.js 高级编辑器中通过按钮或键盘快捷键撤销/重做最多 30 项更改。"
 };

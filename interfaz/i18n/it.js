@@ -1007,5 +1007,6 @@ export default {
  "No se pudo conectar con Photopea. Comprueba tu conexión e inténtalo de nuevo.": "Impossibile connettersi a Photopea. Controlla la connessione e riprova.",
  "Graphics añade un editor local con Fabric.js y una conexión opcional con Photopea.": "Graphics aggiunge un editor locale Fabric.js e un collegamento opzionale a Photopea.",
  "Editor avanzado local con Fabric.js: objetos de texto, formas, dibujo libre e importación de imágenes.": "Editor avanzato locale con Fabric.js: oggetti di testo, forme, disegno libero e importazione di immagini.",
- "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "Integrazione opzionale con Photopea per modificare un’immagine esterna e restituirla come nuovo livello PNG."
+ "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "Integrazione opzionale con Photopea per modificare un’immagine esterna e restituirla come nuovo livello PNG.",
+ "Deshacer/rehacer de hasta 30 cambios en el editor avanzado Fabric.js, con botones y atajos de teclado.": "Annulla/ripristina fino a 30 modifiche nell’editor avanzato Fabric.js, con pulsanti o scorciatoie da tastiera."
 };

@@ -1,6 +1,8 @@
 const WORKSPACE_KEY = 'graphics_fabric_workspace_v1';
 const MAX_WORKSPACE_SIZE = 20_000_000;
 const MAX_IMAGE_SIZE = 15_000_000;
+const MAX_HISTORY_STATES = 30;
+const MAX_HISTORY_BYTES = 8_000_000;
 
 let fabricLoader;
 
@@ -40,7 +42,10 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
   const status = root.querySelector('[data-fabric-status]');
   const color = root.querySelector('[data-fabric-color]');
   const list = root.querySelector('[data-fabric-objects]');
-  let disposed = false, timer = 0, canvas;
+  const undoButton = root.querySelector('[data-fabric-action=undo]');
+  const redoButton = root.querySelector('[data-fabric-action=redo]');
+  let disposed = false, restoring = false, historySuspended = false, timer = 0, canvas;
+  let currentState = '', undoStates = [], redoStates = [];
 
   const report = (message, error = false) => {
     status.textContent = t(message);
@@ -58,6 +63,64 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
     await canvas.loadFromJSON(saved.json);
     canvas.setDimensions({ width, height });
     canvas.requestRenderAll();
+  }
+  currentState = JSON.stringify(canvas.toJSON());
+
+  function updateHistoryButtons() {
+    undoButton.disabled = undoStates.length === 0;
+    redoButton.disabled = redoStates.length === 0;
+  }
+
+  function trimHistory(states) {
+    let bytes = states.reduce((total, state) => total + state.length, 0);
+    while (states.length > MAX_HISTORY_STATES || bytes > MAX_HISTORY_BYTES) {
+      bytes -= states.shift().length;
+    }
+  }
+
+  function recordHistory() {
+    if (restoring || historySuspended || disposed) return;
+    const nextState = JSON.stringify(canvas.toJSON());
+    if (nextState === currentState) return;
+    undoStates.push(currentState);
+    trimHistory(undoStates);
+    redoStates = [];
+    currentState = nextState;
+    updateHistoryButtons();
+  }
+
+  async function restoreHistory(source, destination) {
+    if (!source.length) return;
+    const targetState = source[source.length - 1];
+    const previousState = currentState;
+    restoring = true;
+    try {
+      await canvas.loadFromJSON(JSON.parse(targetState));
+      canvas.setDimensions({ width, height });
+      canvas.requestRenderAll();
+    } catch (error) {
+      await canvas.loadFromJSON(JSON.parse(previousState));
+      throw error;
+    } finally {
+      restoring = false;
+    }
+    source.pop();
+    destination.push(previousState);
+    trimHistory(destination);
+    currentState = targetState;
+    renderObjects();
+    updateHistoryButtons();
+    await persist();
+  }
+
+  function recordGroupedChange(change) {
+    historySuspended = true;
+    try {
+      change();
+    } finally {
+      historySuspended = false;
+      recordHistory();
+    }
   }
 
   function renderObjects() {
@@ -92,6 +155,7 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
   }
 
   const scheduleSave = () => {
+    if (restoring || disposed) return;
     clearTimeout(timer);
     timer = setTimeout(() => persist().catch(error => {
       console.error('[graphics:fabric] no se pudo guardar el documento', error);
@@ -101,6 +165,9 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
   canvas.on('object:added', scheduleSave);
   canvas.on('object:modified', scheduleSave);
   canvas.on('object:removed', scheduleSave);
+  for (const event of ['object:added', 'object:modified', 'object:removed', 'path:created', 'text:changed']) {
+    canvas.on(event, recordHistory);
+  }
   canvas.on('selection:created', renderObjects);
   canvas.on('selection:updated', renderObjects);
   canvas.on('selection:cleared', renderObjects);
@@ -124,6 +191,12 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
     if (!action) return;
     try {
       switch (action) {
+        case 'undo':
+          await restoreHistory(undoStates, redoStates);
+          break;
+        case 'redo':
+          await restoreHistory(redoStates, undoStates);
+          break;
         case 'text':
           addObject(new library.IText(t('Tu texto'), { left: 60, top: 60, fill: color.value, fontSize: 42 }));
           break;
@@ -142,16 +215,18 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
           const active = canvas.getActiveObjects();
           if (active.length) {
             canvas.discardActiveObject();
-            active.forEach(object => canvas.remove(object));
+            recordGroupedChange(() => active.forEach(object => canvas.remove(object)));
             canvas.requestRenderAll();
             await persist();
           }
           break;
         }
         case 'clear':
-          canvas.clear();
-          canvas.backgroundColor = 'rgba(0,0,0,0)';
-          canvas.requestRenderAll();
+          recordGroupedChange(() => {
+            canvas.clear();
+            canvas.backgroundColor = 'rgba(0,0,0,0)';
+            canvas.requestRenderAll();
+          });
           await persist();
           break;
         case 'save-to-graphics': {
@@ -175,6 +250,28 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
     } catch (error) {
       console.error('[graphics:fabric]', error);
       report(error.message || 'No se pudo completar la acción de Fabric.js.', true);
+    }
+  };
+
+  const keydown = event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    if (canvas.getActiveObject()?.isEditing) return;
+    if (key === 'y' || event.shiftKey) {
+      if (!redoStates.length) return;
+      event.preventDefault();
+      restoreHistory(redoStates, undoStates).catch(error => {
+        console.error('[graphics:fabric] no se pudo rehacer', error);
+        report('No se pudo completar la acción de Fabric.js.', true);
+      });
+    } else {
+      if (!undoStates.length) return;
+      event.preventDefault();
+      restoreHistory(undoStates, redoStates).catch(error => {
+        console.error('[graphics:fabric] no se pudo deshacer', error);
+        report('No se pudo completar la acción de Fabric.js.', true);
+      });
     }
   };
 
@@ -208,13 +305,20 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
     } else if (target.matches('[data-fabric-color]')) {
       if (canvas.isDrawingMode) canvas.freeDrawingBrush.color = target.value;
       const active = canvas.getActiveObject();
-      if (active) { active.set('fill', target.value); canvas.requestRenderAll(); await persist(); }
+      if (active) {
+        active.set('fill', target.value);
+        canvas.requestRenderAll();
+        recordHistory();
+        await persist();
+      }
     }
   };
 
   root.addEventListener('click', click);
   root.addEventListener('change', change);
+  root.addEventListener('keydown', keydown);
   renderObjects();
+  updateHistoryButtons();
   report('Editor avanzado listo. Selecciona, transforma y organiza objetos.');
 
   return () => {
@@ -229,6 +333,7 @@ export async function mountFabricEditor(root, { width, height, getTitle, datos, 
     disposed = true;
     root.removeEventListener('click', click);
     root.removeEventListener('change', change);
+    root.removeEventListener('keydown', keydown);
     canvas.dispose();
   };
 }

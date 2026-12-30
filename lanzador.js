@@ -4,7 +4,7 @@ import { GRAPHICS_VERSION, GRAPHICS_CHANGES } from './graphics/metadata.js';
 import { AI_VERSION, AI_CHANGES } from './ia/metadata.js';
 import { conectarPreferencias, preferenciasHTML } from './interfaz/preferencias.js';
 
-export const LAUNCHER_VERSION = '1.0.5 Beta';
+export const LAUNCHER_VERSION = '1.0.6 Beta';
 
 const LAUNCHER_CHANGES = {
   added: [
@@ -15,7 +15,8 @@ const LAUNCHER_CHANGES = {
     'El Launcher reúne notificaciones de Social y avisos publicados por los módulos.',
     'Centro de conectores y capacidades con más de 30 servicios y requisitos documentados.',
     'Google Drive se autoriza con OAuth explícito y permite exportar creaciones PNG desde Graphics.',
-    'Graphics añade un editor local con Fabric.js y una conexión opcional con Photopea.'
+    'Graphics añade un editor local con Fabric.js y una conexión opcional con Photopea.',
+    'Deshacer/rehacer de hasta 30 cambios en el editor avanzado Fabric.js, con botones y atajos de teclado.'
   ],
   fixed: [
     'Se sustituyó la carga del IDE por una carga propia de NoduStudio Suite.'

@@ -1,4 +1,4 @@
-export const GRAPHICS_VERSION = '0.6.0 Alpha';
+export const GRAPHICS_VERSION = '0.7.0 Alpha';
 export const GRAPHICS_CHANGES = {
   added: [
     'Herramientas de selección y movimiento por píxeles, formas rellenas, opacidad de pincel, tipografía y modos de fusión por capa.',
@@ -14,6 +14,7 @@ export const GRAPHICS_CHANGES = {
     'Autorización OAuth bajo demanda para guardar exportaciones PNG en Google Drive.',
     'Editor avanzado local con Fabric.js: objetos de texto, formas, dibujo libre e importación de imágenes.',
     'Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.',
+    'Deshacer/rehacer de hasta 30 cambios en el editor avanzado Fabric.js, con botones y atajos de teclado.',
     'Guardado de recursos gráficos y páginas web dentro de proyectos del IDE mediante la API Graphics de NoduStudio Engine.',
     'Acceso al foro y a la biblioteca compartidos de NoduStudio Suite.'
   ],

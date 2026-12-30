@@ -1007,5 +1007,6 @@ export default {
  "No se pudo conectar con Photopea. Comprueba tu conexión e inténtalo de nuevo.": "Photopea に接続できません。接続を確認してもう一度お試しください。",
  "Graphics añade un editor local con Fabric.js y una conexión opcional con Photopea.": "Graphics にローカルの Fabric.js エディターと Photopea 連携を追加。",
  "Editor avanzado local con Fabric.js: objetos de texto, formas, dibujo libre e importación de imágenes.": "Fabric.js を使ったローカル高度編集：テキスト、図形、フリードロー、画像の読み込み。",
- "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "Photopea で外部画像を編集し、新しい PNG レイヤーとして戻すオプション連携。"
+ "Integración opcional con Photopea para editar una imagen externa y devolverla como nueva capa PNG.": "Photopea で外部画像を編集し、新しい PNG レイヤーとして戻すオプション連携。",
+ "Deshacer/rehacer de hasta 30 cambios en el editor avanzado Fabric.js, con botones y atajos de teclado.": "Fabric.js 高度エディターで最大 30 件の変更を、ボタンまたはキーボードショートカットで元に戻す・やり直すことができます。"
 };
