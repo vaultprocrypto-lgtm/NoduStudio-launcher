@@ -2,6 +2,7 @@ import { esc } from '../main.js';
 import { GRAPHICS_VERSION } from './metadata.js';
 import { GRAPHICS_EXAMPLES, previewDocument } from './examples.js';
 import { crearZip, leerZip } from '../plataforma/zip.js';
+import { mountFabricEditor, photopeaPngBytes } from './fabric-editor.js';
 
 const WORKSPACE_KEY = 'graphics_workspace_v1';
 const WEB_WORKSPACE_KEY = 'graphics_web_workspace_v1';
@@ -9,6 +10,7 @@ const SETTINGS_KEY = 'graphics_settings_v1';
 const DEFAULT_WIDTH = 960, DEFAULT_HEIGHT = 640, MAX_DIMENSION = 2048, MAX_LAYERS = 20;
 const MAX_ARCHIVE_SIZE = 60_000_000;
 const MAX_HISTORY_STATES = 4, MAX_HISTORY_BYTES = 24_000_000;
+const PHOTOPEA_ORIGIN = 'https://www.photopea.com';
 const TOOLS = [
   ['move', 'Mover'], ['select', 'Selección'], ['brush', 'Pincel'], ['eraser', 'Borrador'], ['gradient', 'Degradado'], ['line', 'Línea'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'],
   ['text', 'Texto'], ['crop', 'Recortar'], ['eyedropper', 'Cuentagotas']
@@ -170,6 +172,8 @@ export default {
         </header>
         <nav class="graphics-modebar" aria-label="${esc(t('Espacio de trabajo'))}">
           <button class="chip on" type="button" data-mode="draw" aria-pressed="true">${esc(t('Diseño gráfico'))}</button>
+          <button class="chip" type="button" data-mode="fabric" aria-pressed="false">${esc(t('Editor avanzado Fabric.js'))}</button>
+          <button class="chip" type="button" data-mode="photopea" aria-pressed="false">${esc(t('Editor Photopea'))}</button>
           <button class="chip" type="button" data-mode="web" aria-pressed="false">${esc(t('Diseño web'))}</button>
           <a class="chip" href="#/social/foro">${esc(t('Foro de Graphics'))}</a>
           <a class="chip" href="#/biblioteca">${esc(t('Biblioteca y ejemplos'))}</a>
@@ -244,6 +248,38 @@ export default {
           </aside>
         </div>
         </div>
+        <section class="graphics-advanced" data-graphics-panel="fabric" hidden>
+          <header class="graphics-web-heading"><div><h2>${esc(t('Editor avanzado con Fabric.js'))}</h2><p>${esc(t('Edición local por objetos: agrega texto, formas e imágenes; selecciona y transforma cada objeto.'))}</p></div></header>
+          <div class="fabric-toolbar">
+            <button class="btn" type="button" data-fabric-action="text">${esc(t('Añadir texto'))}</button>
+            <button class="btn" type="button" data-fabric-action="rect">${esc(t('Añadir rectángulo'))}</button>
+            <button class="btn" type="button" data-fabric-action="circle">${esc(t('Añadir círculo'))}</button>
+            <button class="btn" type="button" data-fabric-action="draw" aria-pressed="false">${esc(t('Dibujo libre'))}</button>
+            <label class="fabric-color">${esc(t('Color'))}<input type="color" data-fabric-color value="${color}"></label>
+            <label class="btn fabric-import">${esc(t('Importar imagen'))}<input type="file" data-fabric-image accept="image/png,image/jpeg,image/webp"></label>
+            <button class="btn" type="button" data-fabric-action="delete">${esc(t('Eliminar selección'))}</button>
+            <button class="btn" type="button" data-fabric-action="clear">${esc(t('Limpiar editor avanzado'))}</button>
+            <button class="btn" type="button" data-fabric-action="export">${esc(t('Exportar PNG'))}</button>
+            <button class="btn btn-primario" type="button" data-fabric-action="save-to-graphics">${esc(t('Añadir como capa en Graphics'))}</button>
+          </div>
+          <div class="fabric-layout">
+            <div class="graphics-stage fabric-stage"><canvas data-fabric-canvas width="${width}" height="${height}" aria-label="${esc(t('Lienzo de edición avanzada'))}"></canvas></div>
+            <aside class="fabric-objects"><h3>${esc(t('Objetos'))}</h3><div data-fabric-objects></div></aside>
+          </div>
+          <p class="graphics-status" data-fabric-status role="status" aria-live="polite"></p>
+          <p class="graphics-engine-note">${esc(t('Fabric.js se ejecuta desde el paquete local. El documento avanzado se guarda por separado del lienzo por capas.'))}</p>
+        </section>
+        <section class="graphics-advanced" data-graphics-panel="photopea" hidden>
+          <header class="graphics-web-heading"><div><h2>${esc(t('Photopea'))}</h2><p>${esc(t('Abre una imagen en Photopea, edítala y envía un PNG de vuelta como capa nueva.'))}</p></div></header>
+          <aside class="ai-privacy photopea-notice"><b>${esc(t('Editor externo'))}</b><p>${esc(t('Photopea es un servicio de terceros que necesita conexión a Internet. La imagen que elijas se transfiere a Photopea para editarla. No incluyas contenido privado o sensible.'))}</p></aside>
+          <div class="photopea-actions">
+            <label class="btn fabric-import">${esc(t('Enviar imagen a Photopea'))}<input type="file" data-photopea-image accept="image/png,image/jpeg,image/webp"></label>
+            <button class="btn btn-primario" type="button" data-photopea-export>${esc(t('Enviar PNG editado a Graphics'))}</button>
+            <a class="btn" href="https://www.photopea.com/" target="_blank" rel="noopener noreferrer">${esc(t('Abrir Photopea en otra pestaña'))}</a>
+          </div>
+          <p class="graphics-status" data-photopea-status role="status" aria-live="polite">${esc(t('Photopea se carga cuando abres este modo.'))}</p>
+          <iframe class="photopea-frame" data-photopea-frame title="${esc(t('Editor Photopea'))}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-popups-to-escape-sandbox" allow="clipboard-read; clipboard-write" loading="lazy"></iframe>
+        </section>
         <section class="graphics-web" data-graphics-panel="web" hidden>
           <header class="graphics-web-heading"><div><h2>${esc(t('Editor web'))}</h2><p>${esc(t('Edita HTML y CSS y observa los cambios en la vista previa.'))}</p></div>
             <label class="graphics-tailwind"><input type="checkbox" data-tailwind ${useTailwind ? 'checked' : ''}>${esc(t('Usar Tailwind CSS desde CDN (requiere conexión)'))}</label>
@@ -599,6 +635,55 @@ export default {
       };
       actualizarDrive();
       const offDrive = app.bus.on('auth:drive', actualizarDrive);
+      const fabricPanel = el.querySelector('[data-graphics-panel=fabric]');
+      const fabricStatus = el.querySelector('[data-fabric-status]');
+      const photopeaFrame = el.querySelector('[data-photopea-frame]');
+      const photopeaStatus = el.querySelector('[data-photopea-status]');
+      let fabricCleanup = null, fabricMountPromise = null, photopeaStarted = false, photopeaReady = false, photopeaProbe = '', photopeaProbeTimer = 0;
+      const setFabricStatus = (message, error = false) => {
+        fabricStatus.textContent = t(message);
+        fabricStatus.classList.toggle('is-error', error);
+      };
+      const setPhotopeaStatus = (message, error = false) => {
+        photopeaStatus.textContent = t(message);
+        photopeaStatus.classList.toggle('is-error', error);
+      };
+      const startPhotopea = () => {
+        if (photopeaStarted) return;
+        photopeaStarted = true;
+        setPhotopeaStatus('Conectando con Photopea…');
+        photopeaFrame.src = PHOTOPEA_ORIGIN;
+      };
+      const onPhotopeaLoad = () => {
+        if (!photopeaStarted) return;
+        photopeaReady = false;
+        photopeaProbe = `nodustudio-photopea-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
+        photopeaFrame.contentWindow?.postMessage(`app.echoToOE(${JSON.stringify(photopeaProbe)});`, PHOTOPEA_ORIGIN);
+        clearTimeout(photopeaProbeTimer);
+        photopeaProbeTimer = setTimeout(() => {
+          if (!photopeaReady) setPhotopeaStatus(t('No se pudo conectar con Photopea. Comprueba tu conexión e inténtalo de nuevo.'), true);
+        }, 12_000);
+      };
+      const onPhotopeaMessage = async event => {
+        if (event.origin !== PHOTOPEA_ORIGIN || event.source !== photopeaFrame.contentWindow) return;
+        if (event.data === photopeaProbe && photopeaProbe) {
+          photopeaReady = true;
+          clearTimeout(photopeaProbeTimer);
+          setPhotopeaStatus('Photopea está listo. Elige una imagen para enviarla al editor.');
+          return;
+        }
+        const bytes = photopeaPngBytes(event.data);
+        if (!bytes) return;
+        try {
+          await importImage(new File([bytes], `${title.trim() || 'photopea'}.png`, { type: 'image/png' }));
+          setPhotopeaStatus('PNG recibido como una capa nueva en Graphics.');
+        } catch (error) {
+          console.error('[graphics:photopea] no se pudo importar el PNG', error);
+          setPhotopeaStatus(error.message || 'No se pudo importar el PNG de Photopea.', true);
+        }
+      };
+      photopeaFrame.addEventListener('load', onPhotopeaLoad, { signal });
+      window.addEventListener('message', onPhotopeaMessage, { signal });
 
       let drawing = false, origin = null, previous = null;
       const pointerDown = event => {
@@ -876,6 +961,28 @@ export default {
             button.setAttribute('aria-pressed', String(active));
           });
           el.querySelectorAll('[data-graphics-panel]').forEach(panel => { panel.hidden = panel.dataset.graphicsPanel !== mode.dataset.mode; });
+          if (mode.dataset.mode === 'fabric' && !fabricCleanup && !fabricMountPromise) {
+            fabricMountPromise = mountFabricEditor(fabricPanel, {
+              width, height, getTitle: () => title, datos, onImport: importImage, t
+            }).then(cleanup => {
+              if (signal.aborted) cleanup();
+              else fabricCleanup = cleanup;
+            }).catch(error => {
+              console.error('[graphics:fabric]', error);
+              setFabricStatus(error.message || 'No se pudo iniciar Fabric.js.', true);
+              fabricMountPromise = null;
+            });
+          }
+          if (mode.dataset.mode === 'photopea') startPhotopea();
+          return;
+        }
+        if (event.target.closest('[data-photopea-export]')) {
+          if (!photopeaReady || !photopeaFrame.contentWindow) {
+            setPhotopeaStatus('Espera a que Photopea termine de cargar antes de exportar.', true);
+            return;
+          }
+          photopeaFrame.contentWindow.postMessage('app.activeDocument.saveToOE("png");', PHOTOPEA_ORIGIN);
+          setPhotopeaStatus('Solicitando el PNG al documento activo de Photopea…');
           return;
         }
         const button = event.target.closest('[data-action]');
@@ -1122,6 +1229,21 @@ export default {
           catch (error) { fail(error, error.message || 'No se pudo cargar la imagen'); }
           target.value = '';
         }
+        if (target.matches('[data-photopea-image]')) {
+          const file = target.files?.[0];
+          target.value = '';
+          try {
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 15_000_000) {
+              throw new Error(t('Usa una imagen PNG, JPEG o WebP de hasta 15 MB.'));
+            }
+            if (!photopeaReady || !photopeaFrame.contentWindow) throw new Error(t('Photopea aún no está listo.'));
+            photopeaFrame.contentWindow.postMessage(await file.arrayBuffer(), PHOTOPEA_ORIGIN);
+            setPhotopeaStatus(`${t('Imagen enviada a Photopea')}: ${file.name}`);
+          } catch (error) {
+            setPhotopeaStatus(error.message || t('No se pudo enviar la imagen a Photopea.'), true);
+          }
+        }
         if (target.matches('[data-workspace]')) {
           try { await importWorkspace(target.files?.[0]); }
           catch (error) { fail(error, error.message || 'No se pudo importar el proyecto ZIP'); }
@@ -1181,7 +1303,7 @@ export default {
           }
         }
       }
-      return () => { clearTimeout(webSaveTimer); controller.abort(); offDrive(); };
+      return () => { clearTimeout(webSaveTimer); clearTimeout(photopeaProbeTimer); controller.abort(); offDrive(); fabricCleanup?.(); };
     }
 
     async function ajustes(el) {

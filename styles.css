@@ -557,6 +557,23 @@ body.con-fondo{background:linear-gradient(color-mix(in srgb,var(--bg) calc(var(-
 .graphics-web-status{min-height:18px;margin:10px 0 0;color:var(--suave);font-size:11px;overflow-wrap:anywhere}.graphics-web-status.is-error{color:var(--error)}
 .graphics-community-note{margin:0;color:var(--suave);font-size:11px;line-height:1.5}
 .graphics-web~.graphics-community-note{padding-top:2px}
+.graphics-advanced{display:grid;gap:12px;min-width:0;padding:clamp(14px,2vw,22px);border:1px solid var(--borde);border-radius:16px;background:var(--panel)}
+.fabric-toolbar,.photopea-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fabric-toolbar>.btn,.photopea-actions>.btn{min-height:38px;font-size:12px;text-decoration:none}
+.fabric-color{display:flex;align-items:center;gap:8px;color:var(--suave);font-size:12px}
+.fabric-color input{width:46px;height:36px;padding:3px;border:1px solid var(--borde);border-radius:8px;background:var(--bg)}
+.fabric-import{position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer}
+.fabric-import input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fabric-layout{display:grid;grid-template-columns:minmax(0,1fr) 210px;align-items:start;gap:12px}
+.fabric-stage{min-height:280px;padding:12px;background-color:#f1f1f1}
+.fabric-stage canvas{max-width:100%;height:auto}
+.fabric-objects{min-width:0;padding:12px;border:1px solid var(--borde);border-radius:12px;background:var(--bg)}
+.fabric-objects h3{margin:0 0 9px;font-size:13px}
+.fabric-objects>div{display:grid;gap:6px;max-height:420px;overflow:auto}
+.fabric-objects .btn{min-width:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.fabric-objects .btn[aria-pressed=true]{border-color:var(--acento);color:var(--texto)}
+.photopea-notice{margin:0}.photopea-frame{display:block;width:100%;height:min(76vh,820px);min-height:520px;border:1px solid var(--borde);border-radius:12px;background:#242424}
+@media(max-width:700px){.fabric-layout{grid-template-columns:1fr}.fabric-objects>div{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));max-height:220px}.photopea-frame{height:68vh;min-height:420px}.fabric-toolbar>.btn,.photopea-actions>.btn{flex:1 1 145px}}
 .graphics-exports select{width:100%;min-height:36px;color:var(--texto);font-size:11px}
 @media(max-width:1050px){.graphics-layout{grid-template-columns:150px minmax(0,1fr)}.graphics-side{grid-column:1/-1;grid-template-columns:1fr 1fr;align-items:start}.graphics-engine-note{grid-column:1/-1}}
 @media(max-width:760px){.suite-account{gap:8px}.suite-notifications{width:35px;height:35px}}
